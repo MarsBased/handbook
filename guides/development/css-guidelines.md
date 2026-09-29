@@ -429,7 +429,7 @@ export function Button({ variant, className, ...props }: ButtonProps) {
 
 `cn` is `clsx` plus `tailwind-merge`: conditionals are arguments, and a caller's `className` overrides what the component set. The [`cn` package](https://github.com/shadcn-ui/cn) from shadcn replaces both with the same API. No string concatenation, no ternaries inside template literals.
 
-Class order and line wrapping belong to a tool. Prefer [eslint-plugin-better-tailwindcss](https://github.com/schoero/eslint-plugin-better-tailwindcss), which fits the ESLint-only setup from the [React guidelines](/guides/development/react-guidelines.md); `prettier-plugin-tailwindcss` is fine on projects that run Prettier (Svelte projects, for example). Never sort or wrap by hand, and don't group classes "by concern": the canonical order already does.
+Class order and line wrapping belong to a tool. Prefer [eslint-plugin-better-tailwindcss](https://github.com/schoero/eslint-plugin-better-tailwindcss), which fits the ESLint-only setup from the [React guidelines](/guides/development/react-guidelines.md) and the [SvelteKit guidelines](/guides/development/sveltekit-guidelines.md); `prettier-plugin-tailwindcss` is fine on projects that run Prettier. Never sort or wrap by hand, and don't group classes "by concern": the canonical order already does.
 
 ```tsx
 // Don't
