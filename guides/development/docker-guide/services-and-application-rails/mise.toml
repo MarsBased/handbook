@@ -31,5 +31,5 @@ raw = true
 run = "docker compose -f .dockerdev/compose.yml run --rm runner"
 
 [tasks."docker:down"]
-description = "Stop and remove every container; the data in .dockerdev/volumes stays"
+description = "Stop and remove every container; the data in the volumes stays"
 run = "docker compose -f .dockerdev/compose.yml down"

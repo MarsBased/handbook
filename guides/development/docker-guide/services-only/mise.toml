@@ -10,5 +10,5 @@ description = "PostgreSQL and Redis in the foreground, for the dekit db task"
 run = "docker compose -f .dockerdev/compose.yml up"
 
 [tasks."db:down"]
-description = "Stop and remove the service containers; the data in .dockerdev/volumes stays"
+description = "Stop and remove the service containers; the data in the postgres volume stays"
 run = "docker compose -f .dockerdev/compose.yml down"

@@ -70,7 +70,7 @@ services:
     image: postgres:<postgres-version>
     volumes:
       - ./.psqlrc:/root/.psqlrc:ro
-      - ./volumes/postgres:/var/lib/postgresql/data
+      - postgres:/var/lib/postgresql
       - ./log:/root/log:cached
     environment:
       ALLOW_IP_RANGE: 0.0.0.0/0
@@ -79,14 +79,14 @@ services:
       POSTGRES_DB: <application-name>_development
       PSQL_HISTFILE: /root/log/.psql_history
     ports:
-      - 5432
+      - 127.0.0.1::5432
 
   redis:
     image: redis:<redis-version>-alpine
     volumes:
       - redis:/data
     ports:
-      - 6379
+      - 127.0.0.1::6379
 
   # Useful to not depend on your computer chrome version
   selenium:
@@ -96,10 +96,11 @@ services:
     volumes:
       - ..:/app:cached
     ports:
-      - 5900:5900
-      - 4444
+      - 127.0.0.1:5900:5900
+      - 127.0.0.1::4444
 
 volumes:
+  postgres:
   redis:
   bundle:
   node_modules:
