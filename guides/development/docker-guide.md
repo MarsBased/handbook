@@ -26,6 +26,13 @@ Running everything with Docker has the advantage of not needing to have any depe
 
 Services only is our default: the application runs natively, with the runtimes that [mise](/guides/development/meta-tools-guide.md#mise-versions-environment-and-tasks) installs per project. Use services + application when the project cannot run natively. This usually happens in old projects whose dependencies can no longer be installed on a current machine, for example gems that only work with OpenSSL 1.1.
 
+When Rails runs natively on macOS, a process that forks (Solid Queue in Puma, Spring, parallel tests) can crash with `objc[...]: ... fork() was called ... Crashing instead`. Add this to the `[env]` section of `mise.toml`. Linux ignores it:
+
+```toml
+# macOS kills a forked process that touches the Objective-C runtime.
+OBJC_DISABLE_INITIALIZE_FORK_SAFETY = "YES"
+```
+
 ## Services only development setup
 
 In order to Dockerize the services for the development application, we create a `.dockerdev` directory in the application root, which contains the `compose.yml` and other support files. Separating it into its own directory avoids mixing it with the production Docker setup which usually resides in the root.
@@ -36,19 +43,19 @@ The `.dockerdev` directory contains the following files:
 
 - `compose.yml`: Contains only external services. Its `name` key sets the Docker Compose project name; without it, Docker Compose takes the name from the directory, and every project would be called `dockerdev`.
 - `.psqlrc`: This file is copied to running containers to improve the development experience when working on a Postgres session.
-- `volumes` directory: This directory needs to be gitignored and its purpose is to store the contents of the postgres volume. This makes it easier to manipulate it, back it up if you are migrating to a new laptop, share it with a colleague, etc.
 
-Apart from the files in `.dockerdev` we have a few more moving pieces:
+The PostgreSQL data lives in the `postgres` named volume, which Docker manages. We do not use a bind mount such as `./volumes/postgres`: `docker compose down --volumes` does not remove a bind mount, and on Linux a normal user cannot delete its files, because the container user owns them. To start from an empty database, run `docker compose -f .dockerdev/compose.yml down --volumes`.
+
+Apart from the files in `.dockerdev` we have one more moving piece:
 
 - `mise.toml`: [All development operations](#working-with-docker) with Docker are mise tasks, as described in the [meta tools guide](/guides/development/meta-tools-guide.md#docker-local-services).
-- We need to add `.dockerdev/volumes/*` to the `.gitignore`.
 
 ### Working with Docker
 
 The example `mise.toml` wraps every `docker compose` call, so nobody has to remember the `-f .dockerdev/compose.yml` flag:
 
 - `mise run db:up`: start the services in the background and wait until they are up.
-- `mise run db:down`: stop and remove the containers. The data in `.dockerdev/volumes` stays.
+- `mise run db:down`: stop and remove the containers. The data in the `postgres` volume stays.
 - `mise run dev:db`: the services in the foreground, for the `db` task of [dekit](/guides/development/meta-tools-guide.md#dekit-development-processes).
 
 ### Initial setup
@@ -67,13 +74,13 @@ The `.dockerdev` directory contains the following files:
 - `Dockerfile`: [Dockerfile used to build the image for development](#dockerfile).
 - `.pryrc`: This file is copied to running containers to improve the development experience when working on Pry.
 - `.psqlrc`: This file is copied to running containers to improve the development experience when working on a Postgres session.
-- `volumes` directory: This directory needs to be gitignored and its purpose is to store the contents of the postgres volume. This makes it easier to manipulate it, back it up if you are migrating to a new laptop, share it with a colleague, etc.
+
+As in the services only setup, the PostgreSQL data lives in the `postgres` named volume.
 
 Apart from the files in `.dockerdev` we have a few more moving pieces:
 
 - `mise.toml`: [All development operations](#working-with-docker) with Docker are mise tasks, as described in the [meta tools guide](/guides/development/meta-tools-guide.md#docker-local-services).
 - `dekit.yaml`: the [development processes](/guides/development/meta-tools-guide.md#dekit-development-processes), one task per container.
-- We need to add `.dockerdev/volumes/*` to the `.gitignore`.
 - [Capybara needs to be configured](#capybara-configuration) to use the selenium container.
 
 ### Working with Docker

@@ -141,7 +141,7 @@ _.file = ".env"
 _.path = ["bin", "node_modules/.bin"]
 ```
 
-- `_.file` loads a dotenv file. Secrets stay in a git-ignored file while the *shape* of the environment is committed and reviewable through `.env.example`.
+- `_.file` loads a dotenv file. Secrets stay in a git-ignored file while the *shape* of the environment is committed and reviewable through `.env.example`. mise reads it once, when a task starts. In `setup`, an inline command after `cp .env.example .env` does not get the values on the first run, but a `mise run` subtask does. That is why the `setup` example below calls subtasks for every step that needs the values.
 - `_.path` prepends directories to `PATH`, so `bin/rails` or `node_modules/.bin` binaries work without a prefix.
 - **Per-developer overrides go in `mise.local.toml`**, which mise reads with higher precedence and which must be git-ignored. Never commit secrets in `mise.toml`.
 
@@ -156,14 +156,13 @@ run = """
 set -e
 [ -f .env ] || cp .env.example .env
 bun install
-lefthook install
+lefthook install || echo "WARNING: lefthook did not install the Git hooks. Read the message above."
 mise run db:up
 mise run db:seed
 """
 
 [tasks.dev]
 description = "PostgreSQL, API and web in watch mode, one dekit task each"
-depends = ["env:check"]
 raw = true
 run = "dekit"
 
@@ -264,7 +263,18 @@ Use the same names in every project so that nobody has to read `mise.toml` to ge
 | `db:reset` | Drop the volume, migrate, seed. The database back to its initial state. |
 | `reset` | Everything `setup` does from a clean slate: no containers, no volumes, no stray processes. |
 
-**`setup` and `reset` are idempotent.** Running either twice in a row leaves the machine in the same state as running it once, and running it on a half-broken checkout repairs it instead of failing. In practice: guard anything that creates a file (`[ -f .env ] || cp .env.example .env`), rely on installers that are no-ops when nothing changed (`bun install`, `bundle install`, `lefthook install`), keep migrations incremental and seeds additive, and in `reset` tear down with commands that tolerate absence (`docker compose down --volumes --remove-orphans` succeeds when nothing is running).
+**`setup` and `reset` are idempotent.** Running either twice in a row leaves the machine in the same state as running it once, and running it on a half-broken checkout repairs it instead of failing. In practice: guard anything that creates a file (`[ -f .env ] || cp .env.example .env`), rely on installers that are no-ops when nothing changed (`bun install`, `bundle install`, `lefthook install`), keep migrations incremental and seeds additive, and in `reset` tear down with commands that tolerate absence (`docker compose down --volumes --remove-orphans` succeeds when nothing is running). A `reset` example:
+
+```toml
+[tasks.reset]
+description = "Stop dekit, remove the containers and their volumes, then run setup again"
+run = """
+set -e
+dekit down 2>/dev/null || true
+docker compose -f .dockerdev/compose.yml down --volumes --remove-orphans
+mise run setup
+"""
+```
 
 Group related tasks with a colon prefix (`db:`, `docker:`, `test:`), and keep the plain name (`test`) for the thing you run most.
 
@@ -287,7 +297,7 @@ services:
       POSTGRES_PASSWORD: postgres
       POSTGRES_DB: acme
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - postgres-data:/var/lib/postgresql
     healthcheck:
@@ -299,7 +309,7 @@ services:
   redis:
     image: redis:8-alpine
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
 
 volumes:
   postgres-data:
@@ -314,6 +324,8 @@ Conventions:
 - **Pin image versions** the same way you pin runtimes: `postgres:18`, not `postgres:latest`. Match the version the project runs in production, down to the extensions.
 - **Wrap every `docker compose` call in a mise task.** Nobody should have to remember the `-f .dockerdev/compose.yml` flag. `db:up`, `db:down`, `db:reset` and a foreground `dev:db` for the dekit task cover the usual needs.
 - **Connection strings live in `[env]` or `.env.example`** next door, so a fresh clone is still one `mise run setup`.
+- **Bind each port to `127.0.0.1`.** `"5432:5432"` listens on every network interface, and the credentials are in the repository, so anyone on the same network can connect. `"127.0.0.1:5432:5432"` changes nothing for the application, because `.env` uses `localhost`.
+- **Use named volumes, not bind mounts.** `docker compose down --volumes` removes a named volume, but not a bind mount such as `./volumes/postgres`, and on Linux a normal user cannot delete those files, because the container user owns them.
 - **Volumes are disposable.** `db:reset` drops them and rebuilds from migrations and seeds. If losing a local volume would hurt, the seeds are incomplete.
 
 ## lefthook: Git hooks
