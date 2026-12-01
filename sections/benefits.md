@@ -66,7 +66,7 @@ Given the tools we use, we recommend getting a Mac or Linux, but we're open to a
 
 1. Whenever you need any material, let us know on this [Linear issue](https://linear.app/marsbased/issue/MBT-18).
 2. If you choose one of the above-recommended products or any other within that budget, we'll buy the product for you, and you will receive it at home in due time.
-3. If you opt for a product that exceeds the budget, please buy it yourself and send us a photo of the receipt to [admin@marsbased.com](mailto:admin@marsbased.com) (no invoice is needed in this case). You will get reimbursed up to the budget amount in your next payroll.
+3. If you opt for a product that exceeds the budget, please buy it yourself and send us a photo of the receipt to [administration@marsbased.com](mailto:administration@marsbased.com) (no invoice is needed in this case). You will get reimbursed up to the budget amount in your next payroll.
 
 Hope your new purchase meets your expectations and allows you to work more comfortably 🙌🏼
 
@@ -135,7 +135,7 @@ Requests for technical training during working hours will be evaluated individua
 
 1. Whenever you want to invest in your training, let us know on this [Linear issue](https://linear.app/marsbased/issue/MBT-20) the product or service you want to get.
 2. Proceed with the purchase of the product/service.
-3. Send a photo of the receipt to [admin@marsbased.com](mailto:admin@marsbased.com).
+3. Send a photo of the receipt to [administration@marsbased.com](mailto:administration@marsbased.com).
 4. You will get reimbursed up to 150€/year in your next payroll.
 5. In case the allowance isn’t used (partly or at all) throughout the year (for any reason), the remaining amount of the allowance will be added to your payroll as a "bonus" at the end of the year.
 
@@ -156,7 +156,7 @@ We offer you an allowance of 150€ per year to invest in sports and health-rela
 
 1. Once you make your choice of the product, activity, or service you want to use, let us know on this [Linear issue](https://linear.app/marsbased/issue/MBT-20).
 2. Proceed with the purchase of the product/service.
-3. Send a photo of the receipt to [admin@marsbased.com](mailto:admin@marsbased.com).
+3. Send a photo of the receipt to [administration@marsbased.com](mailto:administration@marsbased.com).
 4. You will get reimbursed up to 150€/year in your next payroll.
 5. In case the allowance isn’t used (partly or at all) throughout the year (for any reason), the remaining amount of the allowance will be added to your payroll as a "bonus" at the end of the year.
 
