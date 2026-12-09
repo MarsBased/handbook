@@ -1,0 +1,33 @@
+name: <application-name>-dev
+
+services:
+  postgres:
+    image: postgres:<postgres-version>
+    volumes:
+      - ./.psqlrc:/root/.psqlrc:ro
+      - postgres:/var/lib/postgresql
+      - ./log:/root/log:cached
+    environment:
+      ALLOW_IP_RANGE: 0.0.0.0/0
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: <database-name>
+      PSQL_HISTFILE: /root/log/.psql_history
+    ports:
+      - 127.0.0.1:5432:5432
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 2s
+      timeout: 5s
+      retries: 15
+
+  redis:
+    image: redis:<redis-version>-alpine
+    volumes:
+      - redis:/data
+    ports:
+      - 127.0.0.1:6379:6379
+
+volumes:
+  postgres:
+  redis:
