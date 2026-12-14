@@ -16,6 +16,7 @@ We have decided to make this handbook publicly available so we can share as much
 1. [Company culture](/sections/companyculture.md)
 1. [What influenced us](/sections/influences.md)
 1. [Talks & Podcasts](/sections/talks.md)
+1. [ISO/IEC 27001 certification](/sections/iso-27001-certification.md)
 
 ## Our Method
 

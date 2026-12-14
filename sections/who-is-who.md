@@ -117,7 +117,7 @@ As our Marketer & Podcast Co-Host, [David](https://www.linkedin.com/in/davidcaja
 
 # Information Security Management
 
-MarsBased holds ISO 27001 certification and maintains an Information Security Management System (ISMS) as part of its commitment to protecting client and company data. This section outlines the roles and responsibilities within the organization that support the ongoing operation, governance, and continuous improvement of that system.
+MarsBased is ISO/IEC 27001:2022 certified and maintains an Information Security Management System (ISMS) as part of its commitment to protecting client and company data. See [ISO/IEC 27001 certification](/sections/iso-27001-certification.md) for the scope, the certificate and the audit calendar. This section outlines the roles and responsibilities within the organization that support the ongoing operation, governance, and continuous improvement of that system.
 
 ## Executive Management
 
