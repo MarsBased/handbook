@@ -27,3 +27,5 @@ There are some cross-client aspects we need to take into account at company leve
 
 - [3rd Party Software Integrations](3rd_party_software_integrations.md)
 - [Off-Boarding](off_boarding.md)
+
+Our security practices are part of our ISO/IEC 27001:2022-certified information security management system. See [ISO/IEC 27001 certification](/sections/iso-27001-certification.md) for what it covers.

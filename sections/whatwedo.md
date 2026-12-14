@@ -1,6 +1,6 @@
 # What we do
 
-MarsBased is an AI-augmented development consultancy of expert software engineers. Driven by our Research, Plan, and Implement methodology, we leverage advanced tools like Claude Code to supercharge our efficiency and engineering precision.
+MarsBased is an AI-augmented development consultancy of expert software engineers. We leverage advanced tools like Claude Code to supercharge our efficiency and engineering precision, while our engineers stay in charge of every decision.
 Our core technical foundation is rooted in building high-quality web and mobile products using Ruby on Rails, JavaScript (in all flavours: React, Node.js, Vue.js, React Native, Angular...) and Python, effectively boosting companies at the intersection of business and technology.
 We started off in early 2014 as a web-only development shop using Rails and Angular because our founders Jordi and Xavi had been using these technologies in their previous companies. Over the years, we've expanded our technological horizons to new technologies, products, and modern development workflows.
 
