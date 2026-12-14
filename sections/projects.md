@@ -10,13 +10,9 @@ Our sales workflow is mostly executed by Àlex and complemented by someone from 
 
 Every engineer at MarsBased works with [Claude Code](https://claude.ai/download), and AI writes most of the code in our projects. That changes how our engineers spend their time, not who is responsible for the result. Engineers decide what to build and how, review everything that gets written, and own the quality of what we deliver.
 
-We don't "vibe code". Every task follows our **Research / Plan / Implement** methodology:
+We use Claude Code from the start of a task to the end: exploring the codebase, writing the code and the tests, and fixing what comes up in review. For larger or less clear changes, we plan the approach first and agree on it before building. Whatever the size of the task, an engineer reviews the result and checks it against the requirements.
 
-1. **Research:** understand the codebase, the constraints and the problem before writing any code.
-2. **Plan:** write a step-by-step plan for the change. An engineer reviews it before anything is built.
-3. **Implement:** Claude Code carries out the plan, and an engineer checks the result against the requirements and the plan.
-
-An engineer checks the work at each of these three points, not only at the end. Writing the code is no longer the slow part, so most of our time now goes into understanding the problem, choosing the right architecture, testing and reviewing.
+Writing the code is no longer the slow part, so most of our time now goes into understanding the problem, choosing the right architecture, testing and reviewing.
 
 What this means for a project:
 
@@ -40,7 +36,7 @@ Once the client approves the prototype, we start the development. We can’t sta
 
 As with the prototype, we normally work on a test environment, shared with the customer with a public URL and protected with a username/password, so that they can validate the results in real time, show it to investors, etc.
 
-We have been working both with AWS and DigitalOcean as hosting providers. We have worked with PaaS alternatives as Heroku, EngineYard or Cloud66, and normally Xavi and the client's team will agree on a set of tools we will use in the project. However, we've got experience with other platforms like Microsoft Azure, Google Cloud Platform and more.
+We work with the main cloud providers (AWS, Google Cloud Platform and Microsoft Azure) as well as simpler platforms such as DigitalOcean or Render. For each project, Xavi and the client's team agree on the provider and the tools we'll use.
 
 We ask the clients to contract the hosting services themselves and give us access to them, so we can manage them without having to charge them for the overhead.
 
