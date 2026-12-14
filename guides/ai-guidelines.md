@@ -61,11 +61,11 @@ If you repeatedly have to ask Claude to be more concise, update your user-level 
 
 ## Code and technical work
 
-### Use Fable for well-defined tasks and Opus for tasks that require RPI
+### Use Fable by default
 
-RPI refers to our [Research / Plan / Implement methodology](/guides/development/ai-augmented-development.md#the-research--plan--implement-rpi-methodology).
+Fable handles most of our work from start to finish, including planning when a task needs it. See [how we work with Claude Code](/guides/development/ai-augmented-development.md#how-we-work-with-claude-code).
 
-Learn what tasks are most suitable for each model by using them. New versions change their capabilities and limitations, so revisit your choices regularly rather than assuming the same model will always be the best fit for a given task.
+Learn what other models are good at by using them. New versions change their capabilities and limitations, so revisit your choices regularly rather than assuming the same model will always be the best fit for a given task.
 
 ### Focus code reviews on functionality, architecture, best practices, and duplication
 

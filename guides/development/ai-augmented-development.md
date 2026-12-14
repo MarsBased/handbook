@@ -1,49 +1,17 @@
 # AI Augmented Development
 
-At MarsBased, all developers use [Claude Code](https://claude.ai/download) as our primary AI coding tool. Rather than treating AI as a glorified autocomplete, we follow a structured methodology that keeps humans in control of decisions while letting AI handle the heavy lifting.
+At MarsBased, all developers use [Claude Code](https://claude.ai/download) as our primary AI coding tool. AI writes most of our code, but engineers stay in control of the decisions and own the result.
 
-This guide covers how we work with AI coding agents, the methodology we follow, and how we set up our environment for consistent results.
+This guide covers how we work with AI coding agents and how we set up our environment for consistent results.
 
-## The Research / Plan / Implement (RPI) methodology
+## How we work with Claude Code
 
-Unstructured "vibe coding" with AI agents produces unreliable results. We follow the **Research / Plan / Implement** framework to keep quality high and mistakes contained.
+We use Claude Code, with the Fable model, from the start of a task to the end: exploring the codebase, writing the code and the tests, and fixing what comes up in review.
 
-Each phase runs in a fresh context window so that irrelevant information from previous steps does not degrade output quality.
-
-### Research
-
-Map the problem space without writing any code. The goal is to understand the codebase, dependencies, data flows, and constraints relevant to the task. Document findings so they can be carried into the next phase.
-
-- Explore files, dependencies, and architecture related to the task.
-- Summarize what you found: what exists, what's missing, what's tricky.
-- Do not write implementation code during this phase.
-
-### Plan
-
-Create a detailed, step-by-step execution plan based on your research. We use Claude Code's **plan mode** (`/plan`) for this phase. Plan mode forces Claude to think through the approach and produce a structured plan before writing any code.
-
-The plan should be specific enough that implementation becomes almost mechanical. A bad step in a plan produces hundreds of wrong lines of code, so catching mistakes here is far cheaper than catching them later.
-
-- Break the work into numbered, sequential steps.
-- Each step should reference specific files and describe the change.
-- Instruct Claude to ask you whenever it faces a decision with multiple possible choices, rather than picking one silently. This keeps you in the loop on trade-offs and prevents wrong turns.
-- Review the plan before moving on. Does it solve the right problem? Is the approach sound?
-
-### Implement
-
-Execute the plan. For larger tasks, break implementation into chunks, each in a separate context window, to keep context utilization manageable.
-
-- Follow the plan step by step.
-- Flag deviations: if you need to diverge from the plan, note why.
-- Review the output against both the requirements and the plan.
-
-### Three review points
-
-Human judgment applies at three moments, not just at the end:
-
-1. **After Research** — Are we solving the right problem?
-2. **After Plan** — Is the approach sound?
-3. **After Implementation** — Does the output match requirements and plan?
+- **Plan when it helps.** For larger or less clear changes, ask Claude for a plan first (plan mode is useful here), review it, and agree on the approach before building. Small, well-defined tasks can go straight to implementation.
+- **Ask Claude to check with you.** When there are several reasonable ways to do something, tell Claude to ask you rather than pick one silently.
+- **Give it good inputs.** The output is only as good as what Claude starts from: an issue with clear acceptance criteria, a defined data model, existing code to follow and an up-to-date `CLAUDE.md`. Time spent here saves more time in review.
+- **Review the result.** Check that the output does what the requirements ask, fits the rest of the system, and is something you can explain and stand behind. Read the changed files, run it and QA it yourself. Reviewing a large AI-generated change can take days, and that's expected.
 
 ## CLAUDE.md and rules
 
@@ -54,6 +22,8 @@ We maintain a project-level `CLAUDE.md` in every repository with:
 - Build and test commands.
 - Project conventions and architecture decisions.
 - Common workflows and gotchas.
+
+When a project spans several repositories (for example, an API and a front end), run Claude Code from a parent folder that holds them all. Put shared rules in a `CLAUDE.md` at the root of that folder and keep repository-specific details in each repository's own `CLAUDE.md`. This gives Claude the context of the whole system. A single repository or a monorepo doesn't need this.
 
 For more granular control, we use `.claude/rules/` files scoped to specific file types or directories (e.g., testing conventions that only load when working on test files).
 
@@ -179,8 +149,6 @@ The hook lives at `.claude/hooks/pre-read.sh` in the project repository and is w
 
 ## Resources
 
-- [How I work with AI coding agents (Daz)](https://daz.is/blog/how-i-work-with-ai-coding-agents/) — Deep dive into the RPI framework: how to structure research, write effective plans, and implement in chunks while keeping context quality high.
-- [Research, Plan, Implement (Tyler Burleigh)](https://tylerburleigh.com/blog/2026/02/22/) — Practical walkthrough of RPI with concrete examples of `RESEARCH.md` and `PLAN.md` artifacts, phased implementation, and git-based rollback strategies.
 - [Session management and the 1M context window](https://claude.com/blog/using-claude-code-session-management-and-1m-context) — Anthropic's guide to managing Claude Code sessions: when to clear, rewind, compact, or delegate to subagents.
 - [How Claude remembers your project](https://code.claude.com/docs/en/memory) — Official documentation on CLAUDE.md files, `.claude/rules/`, auto memory, and how to write effective persistent instructions.
 - [Configure the sandboxed Bash tool](https://code.claude.com/docs/en/sandboxing) — Official documentation on the Bash sandbox: filesystem and network isolation, settings reference, and managed deployment options.

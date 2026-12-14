@@ -12,11 +12,12 @@ Every engineer at MarsBased works with [Claude Code](https://claude.ai/download)
 
 We use Claude Code from the start of a task to the end: exploring the codebase, writing the code and the tests, and fixing what comes up in review. For larger or less clear changes, we plan the approach first and agree on it before building. Whatever the size of the task, an engineer reviews the result and checks it against the requirements.
 
-Writing the code is no longer the slow part, so most of our time now goes into understanding the problem, choosing the right architecture, testing and reviewing.
+Writing the code is no longer the slow part, so most of our time now goes into understanding the problem, choosing the right architecture, testing and reviewing. The quality of what AI produces depends on what we give it: issues with clear acceptance criteria, a defined data model, a well-structured design system and good project instructions. Getting those right is part of the job.
 
 What this means for a project:
 
-* **Same quality bar.** Every change still goes through code review, automated tests and linters. Our reviews focus on functionality, architecture, best practices and duplication.
+* **Same quality bar.** Every change still goes through code review, automated tests, linters and QA. Our reviews focus on functionality, architecture, best practices and duplication. AI-generated code isn't automatically good code, and reviewing it properly takes real time.
+* **You pay for judgment, not keystrokes.** What we bring to a project is our engineers' judgment and our accountability for the result, not the hours spent typing code.
 * **Cheaper iterations.** Trying an approach, throwing it away and trying another takes far less effort than it used to, so we can explore options with the client before committing to one.
 * **Client code and data stay protected.** Claude Code runs sandboxed on our machines, and hooks stop it from reading secrets and credential files. It follows the same security policies as the rest of our work.
 
@@ -50,7 +51,7 @@ What we don't do is to work with bank of hours models or on-demand.
 
 We work with a minimum commitment of two full-time software engineers per project, plus the Tech Lead and Project Manager roles, who do a fraction of that time. Usually, for every 40h of development, we do 10 of project management plus ten of tech lead.
 
-AI-augmented development doesn't change this setup: the engineers direct and review Claude Code's work, and the Tech Lead and Project Manager roles stay the same.
+AI-augmented development doesn't change this setup: the engineers direct and review Claude Code's work, and the Tech Lead and Project Manager roles stay the same. Project Managers also use Claude, for example to draft progress reports from Linear and Slack, build QA checklists from the requirements and write up bug reports, but they don't ship code.
 
 ## Our techstack
 
