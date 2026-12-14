@@ -53,6 +53,14 @@ We work with a minimum commitment of two full-time software engineers per projec
 
 AI-augmented development doesn't change this setup: the engineers direct and review Claude Code's work, and the Tech Lead and Project Manager roles stay the same. Project Managers also use Claude, for example to draft progress reports from Linear and Slack, build QA checklists from the requirements and write up bug reports, but they don't ship code.
 
+### 24/7 support for critical incidents
+
+Since September 2026, we also offer 24/7 support for critical incidents: active monitoring to spot problems, and a quick response when something affects an application's availability or operation. For now, we provide it together with a specialised technology partner, whose team gives us round-the-clock capacity.
+
+There are several levels of coverage, with a first response within 15, 30 or 60 minutes. That's the time to the first response, not to the fix, which depends on the incident. We agree the right level with each client based on the hours they need covered, the project and how many incidents they expect each month.
+
+It works for applications built with TypeScript, Python or Ruby on Rails, hosted on AWS, Azure, Google Cloud or platforms such as Render or Vercel. Before we set it up, we review the project's architecture.
+
 ## Our techstack
 
 At MarsBased we like to use state-of-the-art technologies. For that reason, we are always searching and testing new features of our current technologies and experimenting with new programming languages and frameworks.
