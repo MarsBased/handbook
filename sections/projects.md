@@ -45,13 +45,15 @@ Halfway through the project, we offer them the maintenance contract for the post
 
 ## Maintenance & ongoing development
 
-We don't believe in maintenance projects _per se_. We believe that software is never finished, so even if the main release has been already delivered, we usually keep working on the project for as long as clients want.
+We offer maintenance services that adapt to the size and needs of each client.
 
-What we don't do is to work with bank of hours models or on-demand.
+For clients who don't want to keep developing new features or changes, we offer a basic annual maintenance plan. It covers dependency updates, security patches and bug fixes, and nothing else.
 
-We work with a minimum commitment of two full-time software engineers per project, plus the Tech Lead and Project Manager roles, who do a fraction of that time. Usually, for every 40h of development, we do 10 of project management plus ten of tech lead.
+For clients who want to keep evolving the platform, we work with a weekly hours model. One or more engineers from the project team stay involved in the project and use that weekly dedication to keep evolving the platform.
 
-AI-augmented development doesn't change this setup: the engineers direct and review Claude Code's work, and the Tech Lead and Project Manager roles stay the same. Project Managers also use Claude, for example to draft progress reports from Linear and Slack, build QA checklists from the requirements and write up bug reports, but they don't ship code.
+When the changes are small or only come up from time to time, we also offer a bank of hours.
+
+The difference between the two is that the weekly hours model is a proactive service. The team implements the changes and features the client asks for, and also proposes improvements on its own initiative. The bank of hours is purely reactive and on-demand: the client requests each change or action one by one.
 
 ### 24/7 support for critical incidents
 
