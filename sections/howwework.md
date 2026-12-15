@@ -69,5 +69,5 @@ _A grosso modo_ we use the following tools:
 * __Harvest__: Where we track our hours. We're also using it to get reports and to invoice clients.
 * __Forecast__: Where we keep track of our project assignments and time off.
 * __Dropbox Sign__: We use it to sign all the documents digitally (NDAs, contracts and whatnot).
-* __Figma__: Our preferred design platform.
+* __Claude__: Our AI agent of choice. We use it to develop and design.
 * __Holded__: Our HR portal for managing personal documentation, absences, and time tracking.
