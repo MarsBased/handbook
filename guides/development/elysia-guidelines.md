@@ -139,7 +139,7 @@ Where the variables come from in development is covered in the [meta tools guide
 
 ###  1.10. Lint and format with Biome
 
-On Bun projects we use [Biome](https://biomejs.dev/) for both linting and formatting: one tool, one config, one pass. Biome does not type-check, so the `typecheck` task (`tsc --noEmit`) is mandatory next to `lint`. How both run locally, in Git hooks and in CI is in the [meta tools guide](/guides/development/meta-tools-guide.md).
+On Bun projects we use [Biome](https://biomejs.dev/) for both linting and formatting, so one tool and one config cover both. Biome does not type-check, so the `typecheck` task (`tsc --noEmit`) is mandatory next to `lint`. How both run locally, in Git hooks and in CI is in the [meta tools guide](/guides/development/meta-tools-guide.md).
 
 ##  2. General project organization and architecture
 
@@ -188,7 +188,7 @@ src/
 
 - `api/<url-path>/` holds controllers and DTOs, nothing else. The controller declares a `prefix` equal to its folder path and its routes relative to it. Never repeat the prefix in the route paths.
 - When the prefix is the whole route, declare the path as `""` (not `"/"`), so the OpenAPI spec documents it without a trailing slash.
-- Compose controllers with an explicit, static `.use()` chain in `api/index.ts`. No directory-scanning auto-loader: dynamic mounting breaks the `App` type that Eden Treaty depends on (see [3.9](#39-api-clients)).
+- Compose controllers with an explicit, static `.use()` chain in `api/index.ts`. Don't use a directory-scanning auto-loader: dynamic mounting breaks the `App` type that Eden Treaty depends on (see [3.9](#39-api-clients)).
 - A route with a leading path parameter (`/api/:projectId/...`) is mounted last, after every static path.
 - Don't create empty categories up front. The first consumer creates the folder.
 - In a monorepo (see [Workspaces](/guides/development/meta-tools-guide.md#workspaces-one-repository-many-packages)), the database schema and shared queries live in their own package (`packages/db`). Only the Elysia app imports it; the front end never talks to the database.
@@ -230,17 +230,17 @@ Every module, whatever its category, keeps the same shape:
 
 ###  2.5. Tooling
 
-Versions, environment, tasks, Git hooks, development processes and local services follow our [meta tools guide](/guides/development/meta-tools-guide.md). This guide does not repeat it. The only parts specific to an Elysia project:
+Versions, environment, tasks, Git hooks, development processes and local services follow our [meta tools guide](/guides/development/meta-tools-guide.md). The only parts specific to an Elysia project:
 
-- The runtime is [Bun](https://bun.sh/), not only the package manager
-- The `dev` process for the API is `bun run --watch src/index.ts`
+- The runtime is [Bun](https://bun.sh/), not only the package manager. Pin its version in `.bun-version`, the file mise and `oven-sh/setup-bun` both read
+- The `dev:api` task, which dekit runs, is `bun run --watch src/index.ts`
 - The `typecheck` task is not optional (see [1.10](#110-lint-and-format-with-biome))
 
 ##  3. Description of the most common patterns used to solve common problems
 
 ###  3.1. Controllers
 
-A controller validates input, calls a service with plain arguments and maps the result to a response DTO. Nothing else.
+A controller only validates input, calls a service with plain arguments and maps the result to a response DTO.
 
 ```ts
 // src/api/teams/index.ts
@@ -319,7 +319,7 @@ export function teamOf(row: TeamRow): Team {
 
 ###  3.4. Plugins and scope
 
-- Lifecycle hooks are **local by default**: they apply to the current instance and its descendants only. Pass the scope as the first argument (`"plugin"` to reach the parent, `"global"` for everything), or lift a whole instance with `.as("plugin" | "global")`. Never assume a hook propagates upward: check the scope.
+- Lifecycle hooks are local by default: they apply to the current instance and its descendants only. Pass the scope as the first argument (`"plugin"` to reach the parent, `"global"` for everything), or lift a whole instance with `.as("plugin" | "global")`. Never assume a hook propagates upward: check the scope.
 - Each instance is standalone. Declare its dependencies explicitly with `.use()`, even if a parent already mounts the same plugin. Naming ([1.7](#17-name-every-plugin)) makes that free.
 - Don't mount twice a plugin that registers global hooks: they run once per mount. Split the opt-in part (a macro) from the global part (the hooks) into two plugins.
 - A plugin that takes options is a function returning a configured Elysia instance.
@@ -353,6 +353,30 @@ export const authSession = new Elysia({ name: "Auth.Session" }).macro({
 });
 ```
 
+Each route then states its own rule. The role names (`"editor"`, `"admin"`) are the project's own:
+
+```ts
+// src/api/articles/index.ts (schemas and `detail` left out to keep the example short)
+export const articles = new Elysia({ name: "Articles", prefix: "/api/articles" })
+  .use(authSession)
+  // No `auth`: a public route. There is no `user` in the context.
+  .get("", async () => (await listPublishedArticles()).map(articleOf))
+  // Any signed-in user
+  .get("/drafts", { auth: true }, async ({ user }) =>
+    (await listDraftsOf(user.id)).map(articleOf),
+  )
+  // At least an editor: editors and admins pass, other roles get a 403
+  .post("", { auth: "editor", body: "articleWrite" }, async ({ body, user, status }) =>
+    status(201, articleOf(await createArticle(user.id, body))),
+  )
+  // Admins only
+  .delete("/:id", { auth: "admin" }, async ({ params, status }) => {
+    await deleteArticle(params.id);
+
+    return status(204);
+  });
+```
+
 - `auth: true` means any signed-in user; `auth: "admin"` sets a minimum role. The handler receives a typed `user` and `session`.
 - Validate the session on the server on every request.
 - A resource outside the user's scope answers `404`, not `403`: don't leak that it exists. `403` means "you can see it, but your role forbids the action".
@@ -362,7 +386,7 @@ See also our [security guidelines](/guides/security/README.md).
 
 ###  3.6. Error handling
 
-One global error handler, one error shape for the whole API:
+The whole API has one global error handler and one error shape:
 
 ```json
 { "error": { "code": "validation_failed", "message": "Expected string" } }
@@ -397,7 +421,7 @@ export const errorHandler = new Elysia({ name: "ErrorHandler" }).onError(
 ```
 
 - `code` is a stable, machine-readable string; `message` is for humans. Clients branch on `code`, never on `message`.
-- Never return stack traces or internal messages to the client. Log the error, answer a generic 500.
+- Never return stack traces or internal messages to the client. Log the error and answer a generic 500.
 - The handler covers the unexpected. Expected outcomes (not found, conflict) are returned by the controller with `status()`.
 
 ###  3.7. API conventions
@@ -430,7 +454,7 @@ Why not Eden Treaty in the front end, even in a monorepo: it ties the front end 
 - The OpenAPI spec is the contract, so it has to be complete: every route documented, with a response schema for every status it can answer (see [3.8](#38-openapi-documentation)). What is missing from the spec is missing from the client.
 - Generate the client into the front end's `src/api/generated/` and never edit it, as the [React guidelines](/guides/development/react-guidelines.md#34-rest) describe. Hey API also generates TanStack Query options and validation schemas for forms from the same spec.
 - Produce the spec without booting the server: ask the app for it with `app.handle()` and write the answer to a file. In a monorepo the front end generates from that file; in separate repositories, publish it as a build artifact.
-- Regenerate in CI and fail the build when the generated code differs from what is committed. A stale client is a bug that compiles.
+- Regenerate in CI and fail the build when the generated code differs from what is committed. A stale client still compiles, so no other check catches it.
 
 ```ts
 // scripts/openapi.ts
@@ -444,7 +468,7 @@ await Bun.write("openapi.json", await response.text());
 
 - Still export the app type from the composition file. Eden Treaty and the tests are typed by it.
 - In tests, pass the app instance to `treaty()`: requests and responses are typed, and no server is started.
-- A second Elysia service that calls this one imports the app as a **type only** and creates its client from the base URL.
+- A second Elysia service that calls this one imports the app as a type only and creates its client from the base URL.
 - Set `parseDate: false`. Eden revives ISO-8601 strings into `Date` objects by default, which contradicts a contract that types timestamps as `string`.
 - Never ship Eden Treaty to a front end.
 
@@ -468,11 +492,11 @@ const { data, status } = await client.api.teams.get();
 
 The rules below hold whatever the library:
 
-- **Every worker is idempotent.** A job can be retried and delivered twice. Check the state before acting, or make the repeated write a no-op.
+- Every worker is idempotent. A job can be retried and delivered twice. Check the state before acting, or make the repeated write a no-op.
 - Payloads carry identifiers (`issueId`), never entity snapshots. The worker reads the current state through the domain.
 - The worker is a thin adapter, like a controller: it validates the payload (`Value.Check` against a TypeBox schema), delegates to a workflow or domain service, and logs the outcome. The side effect (a webhook call, a deletion) lives in the service, where callers can see it.
 - Throw from the worker to hand the job back to the retry policy. Swallowing the error marks a failed job as done.
-- One queue per job kind. Never a catch-all queue. Queue names and payload types live with the owning domain.
+- Use one queue per job kind, never a catch-all queue. Queue names and payload types live with the owning domain.
 - Only `platform/jobs/` and `queues/` import the job library. Domains enqueue through a function they receive, so the library can change without touching them.
 - Export the handler as a plain function and unit-test it without the queue.
 - Stop the workers on `SIGTERM` and wait for the running jobs before the process exits.
@@ -495,10 +519,35 @@ The job library never touches Elysia: the choice depends on the infrastructure t
 
 ####  3.10.2. pg-boss
 
+pg-boss lists Bun as a supported runtime. Bun runs it in the same process as the API, with no Node.js process next to it.
+
+- By default pg-boss opens its own connection pool with `pg` (node-postgres), which works under Bun. Start with this: give it the connection string.
+- To make pg-boss share the application's `Bun.SQL` client and pool, pass `fromBunSql(sql)` as the `db` option of the constructor. With that adapter, `useListenNotify` needs Bun 1.4.0 or later; on an older Bun pg-boss falls back to polling.
 - Jobs live in the application database, so only the Elysia app talks to it and no new connection rules are needed.
 - Enqueue inside the same transaction as the write that causes the job. Either both are committed or neither is: there is no job for a row that was rolled back, and no committed row without its job.
+- `send()` only joins the transaction when it receives it: pass the Drizzle transaction through `fromDrizzle(tx, sql)` as the `db` option of the call. Without it the job is written on pg-boss's own connection and survives a rollback. The adapter supports Drizzle over `node-postgres`, `postgres-js` and `bun-sql`.
 - Workers run in the API process until their load justifies a process of their own.
 - It polls the database. Don't use it for thousands of jobs per second or for sub-second scheduling.
+
+```ts
+// src/platform/jobs/index.ts
+import { sql } from "drizzle-orm";
+import { fromDrizzle } from "pg-boss";
+
+// Domains receive this function, so they enqueue inside their transaction without importing pg-boss
+export function enqueueIn(tx: Transaction, queue: string, payload: object): Promise<string | null> {
+  return boss.send(queue, payload, { db: fromDrizzle(tx, sql) });
+}
+```
+
+```ts
+// src/domains/orders/service.ts
+await db.transaction(async (tx) => {
+  const [order] = await tx.insert(orders).values(newOrder).returning({ id: orders.id });
+
+  await enqueueIn(tx, PROCESS_ORDER_QUEUE, { orderId: order.id });
+});
+```
 
 ####  3.10.3. BullMQ
 
@@ -506,7 +555,7 @@ BullMQ supports Bun officially, and its test suite runs on Bun. Use it on the sa
 
 - **Use ioredis, the default client.** Pass connection options (`host`, `port`), not a client instance: BullMQ then creates and configures every connection it needs. Bun's built-in Redis client is supported through an adapter, but it is newer and does not cover Cluster or Sentinel.
 - **Write inline processors.** Don't use sandboxed processors (a file path as the processor) on Bun until they are proven on the project: there is a long-standing open issue about them.
-- **Run the workers in their own process** (`src/worker.ts` next to `src/index.ts`, same code base), so a busy queue does not slow down the API and each side scales separately.
+- **Run the workers in their own process** (`src/worker.ts` next to `src/index.ts`, same code base), so a busy queue does not slow down the API and each side scales separately. In development that process is one more dekit task (`dev:worker`).
 - **Redis must not evict keys**: `maxmemory-policy noeviction`. An evicted key is a lost job, so the job Redis is never the cache Redis.
 - **Bound what Redis keeps**: set `removeOnComplete` and `removeOnFail` limits in the queue defaults.
 - **Set `attempts` and an exponential `backoff`** in the queue defaults. Throw `UnrecoverableError` when a retry cannot help.
@@ -561,7 +610,7 @@ export function registerDispatchAlertWorker(): Worker {
 ###  3.11. Logging
 
 - One logger: [pino](https://getpino.io/), structured JSON to stderr, created once per app in `platform/log/`. Never `console.log`.
-- The request log records method, path, status and duration. Never headers, bodies or query strings.
+- The request log records method, path, status and duration, and never headers, bodies or query strings.
 - Log chosen fields (`{ userId, action }`), not whole objects. Configure redaction paths at startup for credentials, and add new sensitive field names in the same change that introduces them.
 - Routes polled by probes (health checks) log only failures.
 
