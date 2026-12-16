@@ -623,7 +623,7 @@ export async function POST(request: Request) {
 ####  3.6.2. Server Actions and Route Handlers
 
 - **Server Actions** (`"use server"`) are for mutations started from our own UI. Don't use them to read data: actions run one after another, so fetching through them serialises requests
-- Treat every Server Action as a public endpoint: validate its input with zod and check authentication and authorisation inside the action, even if the button that calls it is only shown to admins
+- Treat every Server Action as a public endpoint: validate its input with zod and check authentication and authorisation inside the action, even if the button that calls it is only shown to admins. Same rules as any endpoint, see [Web application security features](/guides/security/web_application_security_features.md)
 - **Route Handlers** (`app/**/route.ts`) are for anything that needs a URL of its own: webhooks (on-demand revalidation, payments), health checks, feeds, file downloads and endpoints that third parties call
 - **Don't build a backend-for-frontend in front of an existing API.** Server Components and Server Actions call the API client directly (see [REST](#34-rest)); a Route Handler in between adds a round trip and fails the build for pages prerendered at build time, when no server is listening. Client components call the API with TanStack Query. If the browser needs the API on the same origin, use `rewrites` in `next.config.ts`. Write a Route Handler only when the request must be validated, authenticated or transformed on the way
 - With Cache Components, `GET` Route Handlers follow the same model as pages: prerendered when they read no request or uncached data, run per request otherwise. Other methods are never cached
@@ -651,7 +651,7 @@ Next.js only. The general rules live in our [SEO guidelines](/guides/seo-guideli
 - Use `next/image` for content images. Give it `width` and `height`, or `fill` plus `sizes`; without `sizes`, a responsive image is downloaded at full viewport width
 - Only the image that is the Largest Contentful Paint (usually the hero) loads early: `preload`, or `loading="eager"` with `fetchPriority="high"`. Every other image keeps the default lazy loading. `priority` is deprecated since Next.js 16
 - Allow remote images in `images.remotePatterns` as narrowly as possible: protocol, exact hostname and path prefix. No wildcard hostnames
-- Load fonts with `next/font` (`next/font/google` or `next/font/local`) in the root layout and expose them as CSS variables for Tailwind. Font files are downloaded at build time and served from our domain, so the browser never calls a font CDN. See [Self-host fonts](/guides/development/css-guidelines.md#self-host-fonts)
+- Load fonts with `next/font` (`next/font/google` or `next/font/local`) in the root layout and expose them as CSS variables for Tailwind. Why: [Self-host fonts](/guides/development/css-guidelines.md#self-host-fonts)
 
 ###  3.9. Configuration and environment variables
 
