@@ -73,7 +73,7 @@ Functions and hooks are the standard. Class components are legacy: never write n
 ###  1.4. Use hooks for state management
 
 - In general, prefer React's hooks for local state management
-- For global state, prefer server-side state: keep the server as the source of truth and read it with Server Components or TanStack Query
+- For global state, prefer server-side state: keep the server as the source of truth (see [Data fetching and caching](#361-data-fetching-and-caching))
 - Keep shareable UI state (pagination, filters, search, sort, active tab) in the URL search params, so a link reproduces the exact view
 - If server-side state is not possible, prefer React Context for simple state (theme, current user, feature flags)
 - For more complex client-side state, use a library (with hooks), for example [zustand](https://github.com/pmndrs/zustand)
@@ -92,7 +92,7 @@ We currently use:
 
 Don't write API types by hand. For external REST APIs, generate the types and the client from their OpenAPI spec with [Hey API](https://heyapi.dev/) (`@hey-api/openapi-ts`). See [REST](#34-rest).
 
-In Next.js, Server Components fetch data directly and don't need a client library. TanStack Query is for client components. See [Server and client components](#36-server-and-client-components).
+In Next.js, most data is fetched by Server Components without a client library. See [Data fetching and caching](#361-data-fetching-and-caching) for when TanStack Query is still the right tool.
 
 ###  1.6. Do use function declarations
 
@@ -319,7 +319,7 @@ React hooks (`useState`, `useReducer`) are enough most of the time. Keep state a
 
 Pick the simplest option that works, in this order:
 
-1. **Server-side state.** Data that lives in a database or API belongs to the server. Read it in Server Components (Next.js) or with [TanStack Query](https://tanstack.com/query) in client components, and mutate it with Server Actions or mutations. TanStack Query's cache is the "global store" for that data: don't duplicate it in a client store
+1. **Server-side state.** Data that lives in a database or API belongs to the server. In Next.js, read and mutate it as described in [Data fetching and caching](#361-data-fetching-and-caching); in a Vite SPA, use [TanStack Query](https://tanstack.com/query). The data layer's cache is the "global store" for that data: don't duplicate it in a client store
 2. **URL state.** Anything that describes *which* view the user is looking at goes in the URL: current page, page size, filters, search query, sort column and direction, active tab, open drawer or selected item. Links become shareable, the back button works, reloads keep the view and Server Components can read the params on the server. See [URL state](#313-url-state)
 3. **React Context.** For simple client-only state that rarely changes and is read by many components: theme, locale, current user, feature flags. Keep each context small and colocate the provider with the subtree that needs it
 4. **zustand.** For complex client-only state: many writers, frequent updates, derived data or state that outlives a subtree (multi-step wizards, editors, carts). Prefer [zustand](https://github.com/pmndrs/zustand) over hand-rolled context plus reducers. Keep stores small and split them by domain
@@ -572,7 +572,7 @@ Only applies to Next.js. In a Vite SPA every component is a client component.
 
 - Every component under `app/` is a Server Component by default: it can be `async`, fetches data directly (database via Drizzle, API client) and has no hooks or event handlers
 - Add `"use client"` only to the leaves that need state, effects or browser APIs. Keep the boundary as low in the tree as possible
-- Data: Server Components fetch directly, client components use TanStack Query. Both go through the same API client, which already targets the internal URL on the server (see [REST](#34-rest)). Caching rules in [3.6.1](#361-data-fetching-and-caching)
+- Data: see [3.6.1](#361-data-fetching-and-caching)
 - Mutations: Server Actions (`"use server"`) with `useActionState`. Keep react-hook-form for client-side validation UX. See [3.6.2](#362-server-actions-and-route-handlers)
 - React 19: `use()` reads promises and context, `ref` is a normal prop (no `forwardRef`), `<Context value={...}>` renders as a provider
 - React Compiler: enable it (`reactCompiler: true` in `next.config.ts`, `babel-plugin-react-compiler` on Vite) and stop hand-writing `useMemo`, `useCallback` and `memo` unless profiling shows a need
@@ -581,7 +581,7 @@ Only applies to Next.js. In a Vite SPA every component is a client component.
 
 Rules checked against Next.js 16.5.
 
-- **Public data is rendered on the server.** Anything an anonymous visitor or a crawler sees (catalogues, articles, landing content) is fetched in Server Components and arrives in the HTML. Never fetch it from the browser with TanStack Query: it costs a round trip, hides the content from crawlers and skips the cache. TanStack Query is for user-specific, interactive data in client components
+- **Server Components fetch; TanStack Query is for client components.** Anything an anonymous visitor or a crawler sees (catalogues, articles, landing content) is fetched in Server Components and arrives in the HTML. Never fetch it from the browser with TanStack Query: it costs a round trip, hides the content from crawlers and skips the cache. TanStack Query is for user-specific, interactive data in client components (polling, infinite lists, optimistic updates). Both go through the same API client, which already targets the internal URL on the server (see [REST](#34-rest))
 - **Use Cache Components.** `create-next-app` enables them by default (`cacheComponents: true` and `partialPrefetching: true` in `next.config.ts`); enable both on older Next.js 16 projects. In this model nothing is cached unless you ask for it: data is fetched on every request until a function opts in with `"use cache"`
 - **Cache in the data layer, not in the page.** Put `"use cache"` at the top of the function that calls the API, and pair it with `cacheLife` (how long) and `cacheTag` (what to invalidate). Keep these functions in the segment's `_lib/` or next to the API wrappers
 - **Keep request data out of cached functions.** Don't read `cookies()` or `headers()` inside a `"use cache"` function: read them outside and pass what you need as arguments, which become part of the cache key. Pages that depend on the session stay dynamic, with the slow part behind `<Suspense>`
@@ -625,7 +625,7 @@ export async function POST(request: Request) {
 - **Server Actions** (`"use server"`) are for mutations started from our own UI. Don't use them to read data: actions run one after another, so fetching through them serialises requests
 - Treat every Server Action as a public endpoint: validate its input with zod and check authentication and authorisation inside the action, even if the button that calls it is only shown to admins. Same rules as any endpoint, see [Web application security features](/guides/security/web_application_security_features.md)
 - **Route Handlers** (`app/**/route.ts`) are for anything that needs a URL of its own: webhooks (on-demand revalidation, payments), health checks, feeds, file downloads and endpoints that third parties call
-- **Don't build a backend-for-frontend in front of an existing API.** Server Components and Server Actions call the API client directly (see [REST](#34-rest)); a Route Handler in between adds a round trip and fails the build for pages prerendered at build time, when no server is listening. Client components call the API with TanStack Query. If the browser needs the API on the same origin, use `rewrites` in `next.config.ts`. Write a Route Handler only when the request must be validated, authenticated or transformed on the way
+- **Don't build a backend-for-frontend in front of an existing API.** Server Components and Server Actions call the API client directly (see [REST](#34-rest)); a Route Handler in between adds a round trip and fails the build for pages prerendered at build time, when no server is listening. If the browser needs the API on the same origin, use `rewrites` in `next.config.ts`. Write a Route Handler only when the request must be validated, authenticated or transformed on the way
 - With Cache Components, `GET` Route Handlers follow the same model as pages: prerendered when they read no request or uncached data, run per request otherwise. Other methods are never cached
 
 ###  3.7. Metadata and SEO
