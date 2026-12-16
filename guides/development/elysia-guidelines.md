@@ -1,6 +1,6 @@
 # MarsBased Elysia Style Guide
 
-We build TypeScript APIs with [Elysia](https://elysiajs.com/) 2 on [Bun](https://bun.sh/). Elysia gives us end-to-end type safety: one schema validates the request, types the handler and documents the endpoint, and the client is generated from that documentation. This guide targets Elysia 2, which is not source-compatible with Elysia 1 (see [1.2](#12-know-what-changed-in-elysia-2)). For the front end that consumes these APIs, see our [React guidelines](/guides/development/react-guidelines.md).
+We build TypeScript APIs with [Elysia](https://elysiajs.com/) 2 on [Bun](https://bun.sh/). Elysia gives us end-to-end type safety: one schema validates the request, types the handler and documents the endpoint, and the client is generated from that documentation. This guide targets Elysia 2, which is not source-compatible with Elysia 1 (see [1.2](#12-know-what-changed-in-elysia-2)). For the front ends that consume these APIs, see the [Frontend & mobile](/guides/navigation/frontend-and-mobile.md) section.
 
 <!-- vscode-markdown-toc -->
 * 1. [Do's and Don'ts](#1-dos-and-donts)
@@ -444,15 +444,15 @@ Serve interactive docs with `@elysia/openapi`, configured in `platform/openapi/`
 
 One rule, whatever the repository structure (monorepo or separate repositories):
 
-- **Front ends consume the API with [Hey API](https://heyapi.dev/)**, generated from the OpenAPI spec.
+- **Front ends consume the API with a client generated from the OpenAPI spec.** Which generator to use and where the client lives is in the guides of the [Frontend & mobile](/guides/navigation/frontend-and-mobile.md) section.
 - **[Eden Treaty](https://elysiajs.com/eden/overview) stays on the Elysia side**: tests, and calls from one Elysia service to another.
 
 Why not Eden Treaty in the front end, even in a monorepo: it ties the front end to the server's `elysia` and `typebox` versions and to its source code, and it only works while both live in the same repository and both are TypeScript. The OpenAPI spec is a contract that every consumer can read: our front ends, a mobile app, a client's team. One rule also means a project does not change its client the day it is split into two repositories.
 
-**Front ends: Hey API**
+**Front ends: a client generated from the OpenAPI spec**
 
 - The OpenAPI spec is the contract, so it has to be complete: every route documented, with a response schema for every status it can answer (see [3.8](#38-openapi-documentation)). What is missing from the spec is missing from the client.
-- Generate the client into the front end's `src/api/generated/` and never edit it, as the [React guidelines](/guides/development/react-guidelines.md#34-rest) describe. Hey API also generates TanStack Query options and validation schemas for forms from the same spec.
+- The generated client is never edited by hand. A change to it is a change to the API's schemas.
 - Produce the spec without booting the server: ask the app for it with `app.handle()` and write the answer to a file. In a monorepo the front end generates from that file; in separate repositories, publish it as a build artifact.
 - Regenerate in CI and fail the build when the generated code differs from what is committed. A stale client still compiles, so no other check catches it.
 
@@ -616,7 +616,7 @@ export function registerDispatchAlertWorker(): Worker {
 
 ###  3.12. Testing
 
-- Unit tests use Bun's test runner, are named `*.test.ts` and live next to the code. Reserve `*.spec.ts` for Playwright end-to-end tests.
+- Unit tests use Bun's test runner, are named `*.test.ts` and live next to the code. Reserve `*.spec.ts` for browser end-to-end tests, which belong to the front end (see [Frontend & mobile](/guides/navigation/frontend-and-mobile.md)).
 - Run them through the standard `test` and `e2e` tasks of the [meta tools guide](/guides/development/meta-tools-guide.md#standard-task-names).
 - Test controllers with `app.handle(new Request(...))`. No server and no port are needed.
 - For typed requests and responses, wrap the same app with Eden Treaty (see [3.9](#39-api-clients)). Keep raw `Request` objects for what a typed client cannot send: a malformed body, a wrong content type, a missing header.
@@ -656,19 +656,19 @@ See also our [Testing guidelines](/guides/development/testing-guidelines.md).
 - Framework: [Elysia](https://elysiajs.com/) 2
 - Validation: [TypeBox](https://github.com/sinclairzx81/typebox) 1.x (the `typebox` package, through Elysia's `t`)
 - Official plugins: `@elysia/cors`, `@elysia/openapi`
-- API client for front ends: [Hey API](https://heyapi.dev/), generated from the OpenAPI spec
+- API client for front ends: generated from the OpenAPI spec (see [Frontend & mobile](/guides/navigation/frontend-and-mobile.md))
 - Typed client on the Elysia side (tests, service-to-service calls): [Eden Treaty](https://elysiajs.com/eden/overview) (`@elysia/eden`)
 - Database: [PostgreSQL](https://www.postgresql.org/) with [Drizzle ORM](https://orm.drizzle.team/)
 - Authentication: [Better-Auth](https://www.better-auth.com/)
 - Background jobs: [pg-boss](https://github.com/timgit/pg-boss) on PostgreSQL, or [BullMQ](https://docs.bullmq.io/) with ioredis when the project has Redis (see [3.10.1](#3101-choosing-a-job-library))
 - Logging: [pino](https://getpino.io/)
-- Testing: Bun's test runner, [Playwright](https://playwright.dev/) for end-to-end
+- Testing: Bun's test runner
 - Lint and format: [Biome](https://biomejs.dev/)
 - Tooling: mise, lefthook, dekit and Docker Compose as in the [meta tools guide](/guides/development/meta-tools-guide.md)
 
 ###  4.2. Libraries to avoid
 
-- `@sinclair/typebox` (0.x): Elysia 2 uses `typebox` 1.x. Tools built on the old package (for example `@hookform/resolvers`' TypeBox resolver) don't accept the new schemas.
+- `@sinclair/typebox` (0.x): Elysia 2 uses `typebox` 1.x. Tools built on the old package don't accept the new schemas.
 - Plugins under the `@elysiajs` scope and community plugins written for the Elysia 1 hook API. Check that a plugin supports Elysia 2 before adding it; when it doesn't and the need is small (request logging), write a small plugin of your own.
 
 ##  5. Learning resources
