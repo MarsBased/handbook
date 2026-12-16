@@ -92,6 +92,7 @@ For now, we have the following resources available:
          1. [Form Composition](/guides/patterns/rails/form-composition.md)
          1. [Query Object](/guides/patterns/rails/query-object.md)
    1. [Elysia guidelines](/guides/development/elysia-guidelines.md)
+   1. [NestJS guidelines](/guides/development/nestjs-guidelines.md)
 
 ## Security guidelines
 
