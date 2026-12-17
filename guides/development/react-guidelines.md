@@ -228,7 +228,7 @@ src/
 |  |  |- page.tsx         # /posts
 |  |  |- [id]/
 |  |     |- page.tsx      # /posts/:id (dynamic segment)
-|  |     |- loading.tsx   # streaming fallback (optional)
+|  |     |- loading.tsx   # boundary for reading params (see 3.5.5)
 |  |- (admin)/            # route group: shared layout, adds no URL segment
 |  |  |- layout.tsx
 |  |  |- users/
