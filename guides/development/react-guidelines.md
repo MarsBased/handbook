@@ -22,6 +22,7 @@ We bootstrap React applications with [Next.js](https://nextjs.org/) (App Router)
 	* 3.1. [State management](#31-state-management)
 		* 3.1.1. [Local state management](#311-local-state-management)
 		* 3.1.2. [Global state management](#312-global-state-management)
+		* 3.1.3. [URL state](#313-url-state)
 	* 3.2. [External services](#32-external-services)
 	* 3.3. [GraphQL](#33-graphql)
 	* 3.4. [REST](#34-rest)
@@ -30,8 +31,14 @@ We bootstrap React applications with [Next.js](https://nextjs.org/) (App Router)
 		* 3.5.2. [Route definitions](#352-route-definitions)
 		* 3.5.3. [Access route parameters](#353-access-route-parameters)
 		* 3.5.4. [SPA with Vite and react-router](#354-spa-with-vite-and-react-router)
+		* 3.5.5. [Errors, redirects and loading states](#355-errors-redirects-and-loading-states)
 	* 3.6. [Server and client components](#36-server-and-client-components)
-	* 3.7. [Testing](#37-testing)
+		* 3.6.1. [Data fetching and caching](#361-data-fetching-and-caching)
+		* 3.6.2. [Server Actions and Route Handlers](#362-server-actions-and-route-handlers)
+	* 3.7. [Metadata and SEO](#37-metadata-and-seo)
+	* 3.8. [Images and fonts](#38-images-and-fonts)
+	* 3.9. [Configuration and environment variables](#39-configuration-and-environment-variables)
+	* 3.10. [Testing](#310-testing)
 * 4. [Libraries](#4-libraries)
 	* 4.1. [Recommended libraries](#41-recommended-libraries)
 	* 4.2. [Other libraries we have used](#42-other-libraries-we-have-used)
@@ -66,7 +73,7 @@ Functions and hooks are the standard. Class components are legacy: never write n
 ###  1.4. Use hooks for state management
 
 - In general, prefer React's hooks for local state management
-- For global state, prefer server-side state: keep the server as the source of truth and read it with Server Components or TanStack Query
+- For global state, prefer server-side state: keep the server as the source of truth (see [Data fetching and caching](#361-data-fetching-and-caching))
 - Keep shareable UI state (pagination, filters, search, sort, active tab) in the URL search params, so a link reproduces the exact view
 - If server-side state is not possible, prefer React Context for simple state (theme, current user, feature flags)
 - For more complex client-side state, use a library (with hooks), for example [zustand](https://github.com/pmndrs/zustand)
@@ -85,7 +92,7 @@ We currently use:
 
 Don't write API types by hand. For external REST APIs, generate the types and the client from their OpenAPI spec with [Hey API](https://heyapi.dev/) (`@hey-api/openapi-ts`). See [REST](#34-rest).
 
-In Next.js, Server Components fetch data directly and don't need a client library. TanStack Query is for client components. See [Server and client components](#36-server-and-client-components).
+In Next.js, Server Components fetch most data without a client library. See [Data fetching and caching](#361-data-fetching-and-caching) for when TanStack Query is still the right tool.
 
 ###  1.6. Do use function declarations
 
@@ -119,7 +126,7 @@ export function LoginPage() {
 }
 ```
 
-The exception is Next.js file conventions: `page.tsx`, `layout.tsx`, `loading.tsx`, `error.tsx` and `not-found.tsx` require a default export, and route handlers export named `GET`, `POST`, etc. Use default exports only there.
+The exception is Next.js file conventions: `page.tsx`, `layout.tsx`, `loading.tsx`, `error.tsx`, `global-error.tsx`, `not-found.tsx` and the metadata files (`sitemap.ts`, `robots.ts`, `opengraph-image.tsx`) require a default export, and route handlers export named `GET`, `POST`, etc. Use default exports only there.
 
 ###  1.8. Do name prop types
 
@@ -192,7 +199,7 @@ Small one-off layout fragments with no name of their own stay inline.
 
 We follow a conventional `src/` folder structure. Shared conventions, regardless of the framework:
 
-- One config file: `src/config.ts`
+- One config file: `src/config.ts`. It and, in Next.js, `src/config.server.ts` (secrets) are the only files that read environment variables: `process.env` in Next.js, `import.meta.env` in Vite. See [3.9](#39-configuration-and-environment-variables)
 - Declare all app route paths at `src/routes.ts` (see [Route definitions](#352-route-definitions))
 - All non-route components under `components/` (can be nested)
 - All hooks under `hooks/` (can expose Providers)
@@ -207,24 +214,35 @@ Routing is where the two flavours differ: Next.js uses the `app/` folder, Vite S
 ```
 src/
 |- app/                   # App Router: folders are URL segments, files are UI
-|  |- layout.tsx          # root layout (html, body, providers)
+|  |- layout.tsx          # root layout (html, body, providers, fonts, default metadata)
 |  |- page.tsx            # /
+|  |- error.tsx           # error boundary for the whole app (see 3.5.5)
+|  |- global-error.tsx    # errors thrown by the root layout itself
+|  |- not-found.tsx       # 404 page
+|  |- sitemap.ts          # /sitemap.xml (see 3.7)
+|  |- robots.ts           # /robots.txt
+|  |- opengraph-image.tsx # default Open Graph image
 |  |- posts/
 |  |  |- _components/     # segment-private UI (not routable, see 3.5.1)
 |  |  |- _lib/            # segment-private actions/helpers (not routable)
 |  |  |- page.tsx         # /posts
 |  |  |- [id]/
 |  |     |- page.tsx      # /posts/:id (dynamic segment)
-|  |     |- loading.tsx   # streaming fallback (optional)
+|  |     |- loading.tsx   # boundary for reading params (see 3.5.5)
 |  |- (admin)/            # route group: shared layout, adds no URL segment
 |  |  |- layout.tsx
 |  |  |- users/
 |  |     |- page.tsx      # /users
-|  |- api/                # Route Handlers (optional)
+|  |- api/                # Route Handlers (optional, see 3.6.2)
 |     |- health/
-|        |- route.ts
+|     |  |- route.ts
+|     |- revalidate/
+|        |- route.ts      # on-demand revalidation webhook
+|- proxy.ts               # request-time redirects and rewrites (optional, formerly middleware.ts)
+|- instrumentation.ts     # runs once at server startup: validates server config (see 3.9)
 |- routes.ts              # typed route helpers (see 3.5.2)
-|- config.ts              # application configuration
+|- config.ts              # application configuration, validated (see 3.9)
+|- config.server.ts       # server-only secrets ("server-only")
 |- components/            # non-route components ("use client" only when needed)
 |  |- ui/                 # component library primitives (shadcn/ui CLI output, see 4.1)
 |  |  |- button.tsx
@@ -238,7 +256,7 @@ src/
 |  |- type.d.ts           # Locale type definitions
 |  |- en-GB.ts            # locale for en-GB
 |- api/                   # REST client (optional, see 3.4)
-|  |- client.ts           # client configuration (base URL, auth)
+|  |- client.ts           # client configuration (base URL, auth); exports api and publicApi
 |  |- generated/          # Hey API output, do not edit
 |- graphql/               # GraphQL folder (optional)
 |  |- types.d.ts
@@ -302,7 +320,7 @@ React hooks (`useState`, `useReducer`) are enough most of the time. Keep state a
 
 Pick the simplest option that works, in this order:
 
-1. **Server-side state.** Data that lives in a database or API belongs to the server. Read it in Server Components (Next.js) or with [TanStack Query](https://tanstack.com/query) in client components, and mutate it with Server Actions or mutations. TanStack Query's cache is the "global store" for that data: don't duplicate it in a client store
+1. **Server-side state.** Data that lives in a database or API belongs to the server. In Next.js, read and mutate it as described in [Data fetching and caching](#361-data-fetching-and-caching); in a Vite SPA, use [TanStack Query](https://tanstack.com/query). The data layer's cache is the "global store" for that data: don't duplicate it in a client store
 2. **URL state.** Anything that describes *which* view the user is looking at goes in the URL: current page, page size, filters, search query, sort column and direction, active tab, open drawer or selected item. Links become shareable, the back button works, reloads keep the view and Server Components can read the params on the server. See [URL state](#313-url-state)
 3. **React Context.** For simple client-only state that rarely changes and is read by many components: theme, locale, current user, feature flags. Keep each context small and colocate the provider with the subtree that needs it
 4. **zustand.** For complex client-only state: many writers, frequent updates, derived data or state that outlives a subtree (multi-step wizards, editors, carts). Prefer [zustand](https://github.com/pmndrs/zustand) over hand-rolled context plus reducers. Keep stores small and split them by domain
@@ -343,7 +361,16 @@ export type PostListPageProps = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
 
-export default async function PostListPage({ searchParams }: PostListPageProps) {
+// searchParams is request data: read it inside <Suspense> so the rest of the page can be prerendered (see 3.5.5)
+export default function PostListPage({ searchParams }: PostListPageProps) {
+  return (
+    <Suspense fallback={<PostListSkeleton />}>
+      <PostListResults searchParams={searchParams} />
+    </Suspense>
+  );
+}
+
+async function PostListResults({ searchParams }: PostListPageProps) {
   const params = postsSearchParamsSchema.parse(await searchParams);
   const posts = await getPosts(params);
   return <PostList posts={posts} params={params} />;
@@ -413,6 +440,7 @@ export const api = createClient({ baseUrl });
 ```
 
 - Export the ready-to-use client, never the factory that takes a base URL. Repeating `internalApiUrl || apiUrl` in every service or hook is a step someone eventually forgets, the app still works, and the cost shows up as latency instead of as an error. Keep the factory for a second backend on a different host and block it elsewhere with ESLint `no-restricted-imports`
+- In Next.js, also export `publicApi` from `src/api/client.ts`: the same base URL without the interceptors that read the user's session. Cached loaders use it (see [3.6.1](#361-data-fetching-and-caching))
 - No spec? Fall back to a single `src/api/index.ts` exporting all API interactions and `src/api/types.ts` for entity type definitions
 - If Auth and API are different services, is common to have two folders (`src/auth` and `src/api`) and the API depends on authorization (JWT tokens, for example). If auth and API are in the same service, the `src/auth` folder can be omitted.
 
@@ -424,8 +452,9 @@ Next.js routes are defined by the file system (App Router). Vite SPAs use react-
 
 - Folders under `app/` are URL segments. `page.tsx` is the route UI, `layout.tsx` wraps its children and persists across navigation
 - `[id]` for dynamic segments, `[...slug]` for catch-all routes, `(group)` for route groups (shared layout, no URL segment)
-- `loading.tsx`, `error.tsx` and `not-found.tsx` are the Suspense, error boundary and 404 conventions
+- `loading.tsx`, `error.tsx` and `not-found.tsx` are the Suspense, error boundary and 404 conventions (see [3.5.5](#355-errors-redirects-and-loading-states))
 - Navigate with `next/link`
+- `src/proxy.ts` (called `middleware.ts` before Next.js 16) runs before every matched request. Keep it for redirects, rewrites and fast checks, such as "is there a session cookie" or "is this slug in the redirect map". Don't fetch full content there, and don't authorise access to data there: that happens where the data is read
 - Only Next.js special files (`page.tsx`, `layout.tsx`, `loading.tsx`, `error.tsx`, `not-found.tsx`, `route.ts`) sit directly in a segment folder. Cross-cutting reusable components still go to `components/`; code that belongs to one route segment is colocated inside the segment using **private folders**.
 
 **Private folders.** Prefixing a folder with an underscore (`_folder`) opts it and all its children out of routing: the router never turns it into a URL segment, even if it contains files named like special files. Use them to colocate segment-scoped code without polluting the segment root:
@@ -454,12 +483,14 @@ Place shared code at the **nearest common ancestor** of its consumers: used by o
 
 ```tsx
 // src/app/posts/[id]/page.tsx (Server Component; default export required by Next.js)
-// params is a Promise since Next.js 15
+// params is a Promise since Next.js 15. Reading it waits for the request, so this segment
+// has a loading.tsx next to this file (see 3.5.5)
 export type PostPageProps = { params: Promise<{ id: string }> };
 
 export default async function PostPage({ params }: PostPageProps) {
   const { id } = await params;
-  const post = await getPost(id);
+  const post = await getPost(id); // null when the post does not exist (see 3.6.1)
+  if (!post) notFound();
   return <PostDetail post={post} />;
 }
 ```
@@ -537,18 +568,186 @@ export function Router() {
 }
 ```
 
+####  3.5.5. Errors, redirects and loading states
+
+Only applies to Next.js. `notFound()`, `redirect()` and `permanentRedirect()` work by throwing, so call them in the render path and, inside Server Actions and Route Handlers, outside any `try`/`catch`.
+
+- **Know when the status code is fixed.** The HTTP status goes out with the start of the response. With Cache Components the prerendered shell is sent first, so a `notFound()` or `permanentRedirect()` that runs at request time cannot change it: the response stays 200, `notFound()` adds `noindex`, and the redirect happens on the client with a meta tag. The same applies below any `loading.tsx` or `<Suspense>` boundary. Only `redirects()`, `proxy.ts` and checks that run while the page is prerendered set a real status
+- **Call `notFound()` when the page's main entity does not exist.** It renders the nearest `not-found.tsx` and keeps the URL out of search results. Never render an empty page instead. When the 404 status itself matters (analytics, compliance), check the slug in `proxy.ts` and return the 404 there. `generateStaticParams` only helps for the paths it lists: they are prerendered, so their status is set at build time, while an unlisted slug is still rendered at request time
+- **Use `redirect()` for temporary redirects.** It sends a 307 when it runs before streaming; inside a Server Action it navigates on the client. Use it after login, after a mutation, or when a user lacks access. When the target comes from the request, such as a `?next=` param after login, accept only a same-origin path: anything else is an open redirect. See [Disallow redirecting the user to arbitrary domains](/guides/security/web_application_security_features.md#disallow-redirecting-the-user-to-arbitrary-domains)
+- **Redirect moved URLs before rendering.** A moved URL needs a permanent redirect (308), which search engines treat like a 301. Put known moves in `redirects()` in `next.config.ts` with `permanent: true`. When the target depends on data, such as an old slug, look it up in a redirect map from `proxy.ts`. Call `permanentRedirect()` in a page only on prerendered paths. Once streaming starts, Next.js can only redirect on the client with a meta tag
+- **Catch errors with `error.tsx`.** It is a client component (`"use client"`) that receives `error` and `retry` (stable since Next.js 16.3; `reset` only clears the error state without refetching). Report the error to the monitoring service in an effect and offer a retry. Add one at the root of `app/` and one in any segment that can recover locally, so an error in a widget does not take down the whole layout
+- **Add a `global-error.tsx` to every app.** It catches errors thrown by the root layout itself. It replaces the root layout, so it renders its own `<html>` and `<body>`
+- **Show loading states with `<Suspense>`.** Wrap the slow part of a page in `<Suspense>` with a skeleton that keeps the final layout. Use `loading.tsx` when the whole segment waits for the same data. With Cache Components, every read of request data (`searchParams`, `cookies()`, `headers()`, or `params` on a route without `generateStaticParams`) needs one of the two above it, or the build fails
+
 ###  3.6. Server and client components
 
 Only applies to Next.js. In a Vite SPA every component is a client component.
 
 - Every component under `app/` is a Server Component by default: it can be `async`, fetches data directly (database via Drizzle, API client) and has no hooks or event handlers
 - Add `"use client"` only to the leaves that need state, effects or browser APIs. Keep the boundary as low in the tree as possible
-- Data: Server Components fetch directly, client components use TanStack Query. Both go through the same API client, which already targets the internal URL on the server (see [REST](#34-rest))
-- Mutations: Server Actions (`"use server"`) with `useActionState`. Keep react-hook-form for client-side validation UX
+- Data fetching and caching follow [3.6.1](#361-data-fetching-and-caching)
+- Mutations: Server Actions (`"use server"`) with `useActionState`. Keep react-hook-form for client-side validation UX. See [3.6.2](#362-server-actions-and-route-handlers)
 - React 19: `use()` reads promises and context, `ref` is a normal prop (no `forwardRef`), `<Context value={...}>` renders as a provider
 - React Compiler: enable it (`reactCompiler: true` in `next.config.ts`, `babel-plugin-react-compiler` on Vite) and stop hand-writing `useMemo`, `useCallback` and `memo` unless profiling shows a need
 
-###  3.7. Testing
+####  3.6.1. Data fetching and caching
+
+We checked these rules against Next.js 16.5.
+
+- **Server Components fetch; TanStack Query is for client components.** Server Components fetch anything an anonymous visitor or a crawler sees (catalogues, articles, landing content), so it arrives in the HTML. Never fetch it from the browser with TanStack Query: it costs a round trip, hides the content from crawlers and skips the cache. TanStack Query is for user-specific, interactive data in client components (polling, infinite lists, optimistic updates). Both go through the same API client, which already targets the internal URL on the server (see [REST](#34-rest))
+- **Use Cache Components in new projects.** `create-next-app` enables them with its recommended defaults (`cacheComponents: true` and `partialPrefetching: true` in `next.config.ts`). In an existing app, enabling them is a migration of its own, done route by route with the [official guide](https://nextjs.org/docs/app/guides/migrating-to-cache-components), and it needs Next.js 16.3 or later. In this model nothing is cached unless you ask for it: data is fetched on every request until a function opts in with `"use cache"`
+- **Cache in the data layer, not in the page.** Put `"use cache"` at the top of the function that calls the API, and pair it with `cacheLife` (how long) and `cacheTag` (what to invalidate). Keep these functions in the segment's `_lib/` or next to the API wrappers
+- **Keep the user's session out of cached functions.** A `"use cache"` function must not read `cookies()` or `headers()`, directly or through the API client's interceptors. Call the API with a client that has no access to the session: a public client, or one with a service token from `config.server.ts`. Pass only non-sensitive arguments, such as IDs and locales: arguments become part of the cache key, so a session token passed in ends up stored in the shared cache. Pages that depend on the session stay dynamic, with the slow part behind `<Suspense>`
+- **Return data or `null`, and throw everything else.** A cached loader maps a 404 from the API to `null`, so the page can call `notFound()`. Any other API error is thrown, so it is never cached as a result
+- **Pick a `cacheLife` profile for time-based revalidation.** Use `"minutes"`, `"hours"`, `"days"` or `"max"`, whichever matches how often the source changes
+- **Revalidate on demand with tags.** After a mutation in a Server Action, call `updateTag(tag)` so the user sees their own change at once. When the change happens elsewhere (a CMS, the backend, an admin), the source calls a Route Handler webhook that runs `revalidateTag(tag, "max")`: visitors get the cached version while the fresh one is generated. The one-argument `revalidateTag(tag)` is deprecated. Prefer tags over `revalidatePath`
+- **Share the cache between instances.** When self-hosting with several instances, the default cache lives in memory, one per instance. Configure a shared [cache handler](https://nextjs.org/docs/app/api-reference/config/next-config-js/cacheHandlers) so a revalidation reaches every instance
+- **Fetch once per request.** When `generateMetadata` and the page need the same data, wrap the loader in React's `cache()` so the request runs once
+- **Plan the migration on older projects.** Projects without Cache Components follow the [previous model](https://nextjs.org/docs/app/guides/caching-without-cache-components): `fetch` is not cached by default since Next.js 15, and you opt in with `next: { revalidate, tags }`. Plan the migration and stop adding `next: { revalidate, tags }` options
+
+```ts
+// src/api/posts.ts
+import { getPostById } from "./generated";
+import { publicApi } from "./client";
+
+// publicApi sends no user session, so its results can be cached and shared between visitors
+export async function getPublicPost(id: string) {
+  const { data, error, response } = await getPostById({ client: publicApi, path: { id } });
+  if (response.status === 404) return null;
+  if (error) throw new Error(`Failed to load post ${id}: ${response.status}`);
+  return data;
+}
+```
+
+```ts
+// src/app/posts/_lib/data.ts
+import { cacheLife, cacheTag } from "next/cache";
+import { getPublicPost } from "@/api/posts";
+
+export async function getPost(id: string) {
+  "use cache";
+  cacheLife("hours");
+  cacheTag("posts", `post-${id}`);
+  return getPublicPost(id);
+}
+```
+
+```ts
+// src/app/api/revalidate/route.ts (called by the CMS or the backend when content changes)
+import { createHash, timingSafeEqual } from "node:crypto";
+import { revalidateTag } from "next/cache";
+import { z } from "zod";
+import { getServerConfig } from "@/config.server";
+
+// hash both values so they have the same length, then compare them in constant time
+function isAuthorized(header: string | null) {
+  const expected = createHash("sha256").update(`Bearer ${getServerConfig().revalidateToken}`).digest();
+  const received = createHash("sha256").update(header ?? "").digest();
+  return timingSafeEqual(expected, received);
+}
+
+export async function POST(request: Request) {
+  if (!isAuthorized(request.headers.get("authorization"))) {
+    return new Response(null, { status: 401 });
+  }
+  const { tag } = z.object({ tag: z.string().min(1) }).parse(await request.json());
+  revalidateTag(tag, "max");
+  return Response.json({ revalidated: tag });
+}
+```
+
+####  3.6.2. Server Actions and Route Handlers
+
+- **Server Actions** (`"use server"`) are for mutations started from our own UI. Don't use them to read data: actions run one after another, so requests fetched through them run one at a time
+- Treat every Server Action as a public endpoint: validate its input with zod and check authentication and authorisation inside the action, even if the button that calls it is only shown to admins. Same rules as any endpoint. See [Web application security features](/guides/security/web_application_security_features.md)
+- **Route Handlers** (`app/**/route.ts`) are for anything that needs a URL of its own: webhooks (on-demand revalidation, payments), health checks, feeds, file downloads and endpoints that third parties call
+- **Don't build a backend-for-frontend in front of an existing API.** Server Components and Server Actions call the API client directly (see [REST](#34-rest)); a Route Handler in between adds a round trip and fails the build for pages prerendered at build time, when no server is listening. If the browser needs the API on the same origin, use `rewrites` in `next.config.ts`. Write a Route Handler only when the request must be validated, authenticated or transformed on the way
+- With Cache Components, `GET` Route Handlers follow the same model as pages: prerendered when they read neither request data nor uncached data, run per request otherwise. Other methods are never cached
+
+###  3.7. Metadata and SEO
+
+Only applies to Next.js. The general rules live in our [SEO guidelines](/guides/seo-guidelines.md) and [schema.org guidelines](/guides/schema.md); this is how to apply them in the App Router.
+
+- Every page has a title and a description. Export a static `metadata` object, or `generateMetadata` when they depend on data (it receives `params` and `searchParams` as Promises, like the page)
+- Set `metadataBase` and a `title.template` (with its required `title.default`) in the root layout, so child pages only set their own title and relative URLs (canonical, Open Graph) resolve to absolute ones
+- Set `alternates.canonical` on pages reachable through several URLs (filters, pagination, translations)
+- Generate `app/sitemap.ts` and `app/robots.ts` from the routes and the data, never as static files that drift. `robots.ts` disallows everything outside production
+- Build one image per environment. `robots.ts` and `sitemap.ts` are cached by default, and `metadataBase` and `NEXT_PUBLIC_` values are fixed at build, so an image built for staging and promoted to production keeps `Disallow: /` and the staging URLs. Tell environments apart with an app-level variable such as `APP_ENV`: `NODE_ENV` is `"production"` in both
+- Open Graph images: a static `opengraph-image.png` per segment, or `opengraph-image.tsx` with `ImageResponse` from `next/og` when the image depends on the page's data
+- The Server Component renders JSON-LD as a native `<script type="application/ld+json">`, not with `next/script` (it is data, not code). Escape `<` so content cannot close the tag:
+
+```tsx
+<script
+  type="application/ld+json"
+  dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
+/>
+```
+
+###  3.8. Images and fonts
+
+- Use `next/image` for content images. Give it `width` and `height`, or `fill` plus `sizes`; without `sizes`, a responsive image is downloaded at full viewport width
+- Only the image that is the Largest Contentful Paint (usually the hero) loads early: `preload`, or `loading="eager"` with `fetchPriority="high"`. Every other image keeps the default lazy loading. `priority` is deprecated since Next.js 16
+- Allow remote images in `images.remotePatterns` as narrowly as possible: protocol, exact hostname and path prefix. No wildcard hostnames
+- Load fonts with `next/font` (`next/font/google` or `next/font/local`) in the root layout and expose them as CSS variables for Tailwind. See [Self-host fonts](/guides/development/css-guidelines.md#self-host-fonts) for why
+
+###  3.9. Configuration and environment variables
+
+- `src/config.ts` and `src/config.server.ts` are the only files that read environment variables (`process.env` in Next.js, `import.meta.env` in Vite), as in our [React Native guidelines](/guides/development/react-native-guidelines.md#38-configuration-and-environment). They validate the variables with zod and export typed values, so a missing or malformed variable fails with a clear message instead of as `undefined` deep inside a request
+- Reference every variable by its full name (`process.env.NEXT_PUBLIC_API_URL`). Next.js only inlines literal references in the browser bundle: `schema.parse(process.env)` works on the server and silently gets nothing on the client
+- Only `NEXT_PUBLIC_` variables reach the browser. They are inlined at build time and visible to anyone, so never put a secret in one. They are also frozen at build, which is why we build one image per environment (see [3.7](#37-metadata-and-seo))
+- Secrets (API keys, webhook tokens, database URLs) live in `src/config.server.ts`, which starts with `import "server-only"`: importing it from a client component fails the build instead of leaking the value
+- Validate secrets when the server starts, not when the module is imported: `next build` imports server modules, so validating at import would require runtime-only secrets during the build. `config.server.ts` exports a getter that parses on first use, and `src/instrumentation.ts` calls it from `register()`, which runs once before the server accepts requests
+- Server variables in prerendered output are the values from build time. Read runtime values only in dynamic code (after `await connection()`, `cookies()` or `headers()`)
+- Commit a `.env.example` that documents every variable. Never commit `.env.local`
+
+```ts
+// src/config.ts
+import { z } from "zod";
+
+const schema = z.object({
+  apiUrl: z.url(),
+  internalApiUrl: z.url().optional(), // server-only, undefined in the browser (see 3.4)
+});
+
+export const config = schema.parse({
+  apiUrl: process.env.NEXT_PUBLIC_API_URL,
+  internalApiUrl: process.env.INTERNAL_API_URL,
+});
+```
+
+```ts
+// src/config.server.ts
+import "server-only";
+import { z } from "zod";
+
+const schema = z.object({
+  revalidateToken: z.string().min(32),
+});
+
+let serverConfig: z.infer<typeof schema> | undefined;
+
+// parsed on first use, not at import, so `next build` does not need runtime-only secrets
+export function getServerConfig() {
+  serverConfig ??= schema.parse({
+    revalidateToken: process.env.REVALIDATE_TOKEN,
+  });
+  return serverConfig;
+}
+```
+
+```ts
+// src/instrumentation.ts
+export async function register() {
+  // NEXT_RUNTIME is set by Next.js; config.server.ts only runs on Node.js
+  if (process.env.NEXT_RUNTIME === "nodejs") {
+    const { getServerConfig } = await import("./config.server");
+    getServerConfig(); // a missing secret fails here, before the first request
+  }
+}
+```
+
+###  3.10. Testing
 
 - Unit and component tests: [Vitest](https://vitest.dev/) with [React Testing Library](https://testing-library.com/docs/react-testing-library/intro/). Async Server Components are not supported by React Testing Library yet: cover them with end-to-end tests
 - End-to-end tests: [Playwright](https://playwright.dev/)
