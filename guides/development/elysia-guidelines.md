@@ -428,7 +428,9 @@ export const errorHandler = new Elysia({ name: "ErrorHandler" }).onError(
 
 - Every endpoint is a REST resource. A resource need not be a database entity: an export or a resolution is one too. Use an action verb (`POST /api/issues/:id/resolve`) only when no noun fits. See our [Back-end guidelines](/guides/development/back-end-development-guidelines.md).
 - No URL versioning. Version through `Accept`-header content negotiation with a vendor media type (`application/vnd.<app>+json; version=1`). An unknown version answers `406`; plain `application/json` means the current version.
-- List endpoints paginate by opaque cursor (keyset, never `OFFSET`): `?limit=&cursor=` returns `{ items, nextCursor }`.
+- List endpoints paginate. Choose the style from what the UI needs:
+  - **Cursor** (the default; keyset, never `OFFSET`): `?limit=&cursor=` returns `{ items, nextCursor }`. Use it for infinite scroll or "load more", and for very long or fast-changing lists, where a deep `OFFSET` is slow and rows shift between pages.
+  - **Page**: `?page=&limit=` returns `{ items, total }`. Use it when the UI needs numbered pages or the total ("Showing 1–20 of 134") and the list is bounded, so `COUNT` and `OFFSET` stay cheap. Order by a unique key so pages are stable.
 - `PUT` and `DELETE` are idempotent: adding a member twice leaves one membership; removing a missing one succeeds.
 
 ###  3.8. OpenAPI documentation
