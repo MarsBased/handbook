@@ -455,7 +455,7 @@ Next.js routes are defined by the file system (App Router). Vite SPAs use react-
 - `loading.tsx`, `error.tsx` and `not-found.tsx` are the Suspense, error boundary and 404 conventions (see [3.5.5](#355-errors-redirects-and-loading-states))
 - Navigate with `next/link`
 - `src/proxy.ts` (called `middleware.ts` before Next.js 16) runs before every matched request. Keep it for redirects, rewrites and fast checks, such as "is there a session cookie" or "is this slug in the redirect map". Don't fetch full content there, and don't authorise access to data there: that happens where the data is read
-- Only Next.js special files (`page.tsx`, `layout.tsx`, `loading.tsx`, `error.tsx`, `not-found.tsx`, `route.ts`) sit directly in a segment folder. Cross-cutting reusable components still go to `components/`; code that belongs to one route segment is colocated inside the segment using **private folders**.
+- Only Next.js special files (`page.tsx`, `layout.tsx`, `loading.tsx`, `error.tsx`, `global-error.tsx`, `not-found.tsx`, `route.ts` and the metadata files such as `sitemap.ts`, `robots.ts` and `opengraph-image.tsx`) sit directly in a segment folder. Cross-cutting reusable components still go to `components/`; code that belongs to one route segment is colocated inside the segment using **private folders**.
 
 **Private folders.** Prefixing a folder with an underscore (`_folder`) opts it and all its children out of routing: the router never turns it into a URL segment, even if it contains files named like special files. Use them to colocate segment-scoped code without polluting the segment root:
 

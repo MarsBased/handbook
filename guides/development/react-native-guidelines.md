@@ -53,9 +53,10 @@ Everything in the [React guidelines](/guides/development/react-guidelines.md) ap
 - [Use TypeScript](/guides/development/react-guidelines.md#11-use-typescript) and the [TypeScript guidelines](/guides/typescript-guidelines.md)
 - [Write function components](/guides/development/react-guidelines.md#13-write-function-components), [use function declarations](/guides/development/react-guidelines.md#16-do-use-function-declarations), [name exports](/guides/development/react-guidelines.md#17-do-name-exports) and [name prop types](/guides/development/react-guidelines.md#18-do-name-prop-types)
 - [Make substantial compositions their own component](/guides/development/react-guidelines.md#110-make-substantial-compositions-their-own-component)
-- [State management](/guides/development/react-guidelines.md#31-state-management): hooks for local state, TanStack Query for server state, Context for simple shared state, zustand for complex client state, no redux
+- [State management](/guides/development/react-guidelines.md#31-state-management): hooks for local state, TanStack Query for server state (a mobile app has no server rendering, so it follows the Vite SPA rules), Context for simple shared state, zustand for complex client state, no redux
 - [External services](/guides/development/react-guidelines.md#32-external-services) and [REST](/guides/development/react-guidelines.md#34-rest): generated clients over hand-written ones
 - React 19 and React Compiler: no hand-written `useMemo`, `useCallback` or `memo` (see [Server and client components](/guides/development/react-guidelines.md#36-server-and-client-components); the Server Components part does not apply, every React Native component is a client component)
+- The Next.js-only sections of that guide do not apply to mobile: errors, redirects and loading states (3.5.5), data fetching and caching (3.6.1), Server Actions and Route Handlers (3.6.2), metadata and SEO (3.7) and images and fonts (3.8). This guide covers the mobile equivalents
 
 The exception to the named exports rule is Expo Router: route files in `src/app/` require a default export, the same way Next.js special files do.
 
@@ -379,9 +380,9 @@ The root `_layout.tsx` is where providers go, where `initI18n()` runs and where 
 
 ###  3.4. Server state with TanStack Query
 
-Same rules as in the [React guide](/guides/development/react-guidelines.md#312-global-state-management): TanStack Query v5 is the only manager for server state, and its cache is the global store for that data. Mobile additions:
+Same rules as a Vite SPA in the [React guide](/guides/development/react-guidelines.md#312-global-state-management): there is no server rendering, so TanStack Query v5 is the only manager for server state, and its cache is the global store for that data. Mobile additions:
 
-- One `QueryClient` created in `src/lib/query.ts` and provided at the root layout. No per-feature clients
+- One `QueryClient` created in `src/lib/query/client.ts` and provided at the root layout. No per-feature clients
 - Wire `onlineManager` to [@react-native-community/netinfo](https://github.com/react-native-netinfo/react-native-netinfo) and `focusManager` to `AppState`, so refetch-on-reconnect and refetch-on-focus work on native
 - Every domain defines a query key factory (`postKeys`), exported from the hook file that owns the root key. Raw inline keys at call sites are forbidden, and invalidation always goes through the factory
 - Components never call `useQuery` or `useMutation` directly. Every query and mutation is a named hook in its own file under `src/hooks/api/` (`use-posts.ts` exports `usePosts()`, `use-create-post.ts` exports `useCreatePost()`) that encapsulates key, query function and options. A mutation that must invalidate another domain imports that domain's key factory, so cross-domain cache wiring is explicit and greppable
@@ -443,28 +444,36 @@ export function useCreatePost() {
 
 As in the [React guide](/guides/development/react-guidelines.md#34-rest), generate the client from the backend's OpenAPI spec with [Hey API](https://heyapi.dev/) into `src/lib/api/generated/` (plugins: `@hey-api/client-fetch`, `@hey-api/typescript`, `@hey-api/sdk`, `@tanstack/react-query`). Never edit the output; regenerate with `bun run api:generate`. Mobile specifics:
 
-- `src/lib/api/client.ts` is the only hand-written configuration: base URL, auth header and `Accept-Language` set to the device language so API error messages come back translated
+- `src/lib/api/client.ts` is the only hand-written configuration: base URL, auth header and `Accept-Language` set to the device language so API error messages come back translated. It takes the base URL from `src/config.ts` and never reads `process.env` itself (see [3.8](#38-configuration-and-environment))
+- The `Authorization` header carries the signed-in user's token, which the auth store hands to the client (see [3.10](#310-authentication-and-secure-storage)). Never put an API token in an `EXPO_PUBLIC_` variable: it ships in the bundle, where anyone can read it
 - In development, default the base URL to the Expo dev server host read from `Constants.expoConfig?.hostUri`. That way simulators, USB and Wi-Fi devices reach a backend running on the developer's machine with no configuration. `EXPO_PUBLIC_API_URL` only overrides it (Android emulator without adb: `http://10.0.2.2:<port>`)
 - Wrap the generated SDK per resource in `src/lib/api/<resource>.ts`: re-export the DTO types under domain names (`Post`, `CreatePostInput`), call the generated functions with `throwOnError: true` and unwrap `data`. Query hooks consume these wrappers, never the generated code directly
 - Types flow from the API contract. Never retype responses locally
 
 ```ts
 // src/lib/api/client.ts
-import Constants from "expo-constants";
-
+import { config } from "@/config";
 import { deviceLanguage } from "@/lib/i18n";
 
 import { client } from "./generated/client.gen";
 
-const devServerHost = Constants.expoConfig?.hostUri?.split(":")[0];
-const apiToken = process.env.EXPO_PUBLIC_API_TOKEN;
+let accessToken: string | undefined;
+
+// called by the auth store when the session changes (see 3.10)
+export function setAccessToken(token: string | undefined) {
+  accessToken = token;
+}
 
 client.setConfig({
-  baseUrl: process.env.EXPO_PUBLIC_API_URL ?? `http://${devServerHost ?? "localhost"}:3002`,
-  headers: {
-    "Accept-Language": deviceLanguage(),
-    ...(apiToken === undefined ? {} : { Authorization: `Bearer ${apiToken}` }),
-  },
+  baseUrl: config.apiUrl,
+  headers: { "Accept-Language": deviceLanguage() },
+});
+
+client.interceptors.request.use((request) => {
+  if (accessToken !== undefined) {
+    request.headers.set("Authorization", `Bearer ${accessToken}`);
+  }
+  return request;
 });
 
 export { client };
@@ -530,7 +539,8 @@ declare module "i18next" {
 ###  3.8. Configuration and environment
 
 - Runtime config comes from `app.json` through [expo-constants](https://docs.expo.dev/versions/latest/sdk/constants/). Static config stays in `app.json`. When native config needs values from the environment (Google Maps keys per platform, the path to `google-services.json`), switch to `app.config.ts`, spread the static config and override only those fields
-- Read `process.env.EXPO_PUBLIC_*` in exactly one file, `src/config.ts`, which exports a typed `config` object (booleans parsed, defaults applied). Components and hooks import from it; the string `process.env` does not appear anywhere else. This is the same `src/config.ts` as in the React guide
+- Read `process.env.EXPO_PUBLIC_*` in exactly one file, `src/config.ts`, which validates the variables with zod and exports a typed `config` object (booleans parsed, defaults applied). A missing or malformed variable fails at startup with a clear message instead of as `undefined` in the middle of a request. Components and hooks import from it; the string `process.env` does not appear anywhere else. This is the same `src/config.ts` as in the [React guide](/guides/development/react-guidelines.md#39-configuration-and-environment-variables)
+- Reference every variable by its full name (`process.env.EXPO_PUBLIC_API_URL`). Expo only inlines static references: `schema.parse(process.env)`, destructuring and `process.env[name]` get nothing in the app
 - Environment variables exposed to the app must use the `EXPO_PUBLIC_` prefix. Anything without it is unavailable in app code by design: never work around that. Anything with it ships in the bundle, so it is never a secret. Real secrets stay on the backend
 - `EXPO_PUBLIC_*` values load when the dev server starts: restart Expo after editing `.env`. Commit a `.env.example` that documents every variable
 - Enable `experiments.typedRoutes` and `experiments.reactCompiler` in `app.json`
@@ -541,6 +551,25 @@ declare module "i18next" {
 - Apps that QA tests on real devices ship a hidden developer menu behind `EXPO_PUBLIC_ENABLE_DEV_TOGGLES` (true in `development` and `preview` builds, false in `production`): a long press on the tab bar opens a sheet with persisted toggles such as API request logging, mocked location or data, and skipping SMS or OTP validation. Every toggle reads from one `devToggles` state and defaults to off, and none of that code is reachable when the flag is false
 - Wire [@dev-plugins/react-query](https://docs.expo.dev/debugging/devtools-plugins/) in the root layout so the TanStack Query cache is inspectable from the Expo dev tools
 - Ship the third-party licenses: generate `assets/third-party-licenses.txt` with [generate-license-file](https://generate-license-file.js.org/) on every dependency change and show it from a screen in settings. Some clients and stores require it
+
+```ts
+// src/config.ts
+import Constants from "expo-constants";
+import { z } from "zod";
+
+// in development the backend runs on the machine that serves the bundle (see 3.5)
+const devServerHost = Constants.expoConfig?.hostUri?.split(":")[0];
+
+const schema = z.object({
+  apiUrl: z.url(),
+  enableDevToggles: z.stringbool().default(false),
+});
+
+export const config = schema.parse({
+  apiUrl: process.env.EXPO_PUBLIC_API_URL ?? `http://${devServerHost ?? "localhost"}:3002`,
+  enableDevToggles: process.env.EXPO_PUBLIC_ENABLE_DEV_TOGGLES,
+});
+```
 
 ###  3.9. Testing
 

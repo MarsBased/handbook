@@ -57,6 +57,13 @@ Disallow:
 Sitemap: https://www.marsbased.com/sitemap.xml
 ```
 
+Only production is indexable. Every other environment (staging, preview, review apps) blocks all crawling with `Disallow: /`, so a test URL never competes with the real site in search results. Generate the file from the environment instead of committing one version of it, or the staging rules reach production with the next deploy, or the other way round.
+
+```plaintext
+User-agent: *
+Disallow: /
+```
+
 Test and submit your robots.txt file using Google Search Console.
 
 ---
@@ -87,7 +94,7 @@ Modern SEO no longer uses outdated tags like `author` or `copyright`. Instead, i
 
 ### Schema.org
 
-Use **JSON-LD** for structured data, as it's preferred by search engines:
+Use **JSON-LD** for structured data, as it's preferred by search engines. When any value comes from data (a CMS, the database, user input), serialise the object with the language's JSON encoder and escape `<` as `\u003c`: otherwise a value containing `</script>` closes the tag and the rest is parsed as HTML. See our [schema.org guidelines](/guides/schema.md) for the full rules.
 
 ```json
 <script type="application/ld+json">
