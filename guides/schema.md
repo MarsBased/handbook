@@ -179,6 +179,8 @@ Example (applicantLocationRequirements cut for legibility purposes):
 
 This makes QA and diffing simpler and avoids scattering markup across components. We don't want littered HTML with bits of schema here and there.
 
+Never build the block by concatenating strings. Serialise the object with the language's JSON encoder and escape `<` as `\u003c` in the output: a title or description that contains `</script>` would otherwise close the tag, and whatever follows is parsed as HTML. The escaped form is still valid JSON, so validators and crawlers read the same data.
+
 ### Stable "@id" scheme
 Pick a consistent convention:
 - Organization: "https://example.com/#organization"

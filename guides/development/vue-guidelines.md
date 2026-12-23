@@ -31,8 +31,14 @@ We bootstrap Vue applications with [Nuxt](https://nuxt.com/) by default. Use [Vi
 		* 3.5.2. [Route definitions](#352-route-definitions)
 		* 3.5.3. [Access route parameters](#353-access-route-parameters)
 		* 3.5.4. [SPA with Vite and Vue Router](#354-spa-with-vite-and-vue-router)
+		* 3.5.5. [Errors, redirects and loading states](#355-errors-redirects-and-loading-states)
 	* 3.6. [Server-side rendering and data fetching in Nuxt](#36-server-side-rendering-and-data-fetching-in-nuxt)
-	* 3.7. [Testing](#37-testing)
+		* 3.6.1. [Caching](#361-caching)
+		* 3.6.2. [Server routes](#362-server-routes)
+	* 3.7. [Metadata and SEO](#37-metadata-and-seo)
+	* 3.8. [Images and fonts](#38-images-and-fonts)
+	* 3.9. [Configuration and environment variables](#39-configuration-and-environment-variables)
+	* 3.10. [Testing](#310-testing)
 * 4. [Libraries](#4-libraries)
 	* 4.1. [Recommended libraries](#41-recommended-libraries)
 	* 4.2. [Other libraries we have used](#42-other-libraries-we-have-used)
@@ -203,7 +209,7 @@ Small one-off layout fragments with no name of their own stay inline.
 
 We follow a conventional folder structure. Shared conventions, regardless of the framework:
 
-- Application configuration in one place: `runtimeConfig` in `nuxt.config.ts` on Nuxt, `src/config.ts` on Vite
+- Application configuration in one place, validated at startup: `runtimeConfig` in `nuxt.config.ts` on Nuxt, `src/config.ts` on Vite. See [3.9](#39-configuration-and-environment-variables)
 - Declare all app route paths at `routes.ts` (see [Route definitions](#352-route-definitions))
 - Shared components under `components/` (can be nested). Vite SPAs also colocate area-specific code in private folders (see [3.5.4](#354-spa-with-vite-and-vue-router))
 - All composables under `composables/`, all Pinia stores under `stores/`
@@ -220,6 +226,7 @@ Nuxt 4 puts the application code under `app/` and the server code under `server/
 ```
 app/
 |- app.vue                # root component (<NuxtLayout> and <NuxtPage>)
+|- error.vue              # full-screen error page, 404 included (see 3.5.5)
 |- routes.ts              # typed route helpers (see 3.5.2)
 |- pages/                 # file-based routing: every .vue file is a route
 |  |- index.vue           # /
@@ -256,7 +263,7 @@ server/
 |- api/                   # Nitro server routes (optional), not to confuse with app/api/
 |  |- health.get.ts
 shared/                   # code imported by both app/ and server/ (types, validation)
-nuxt.config.ts
+nuxt.config.ts            # modules, runtimeConfig (see 3.9) and routeRules (see 3.6.1)
 ```
 
 Nuxt turns every `.vue` and `.ts` file under `pages/` into a route, so components never live there: area-specific components go to `components/<area>/` and area-specific logic to `composables/` or `lib/`. We follow Nuxt's standard layout and don't use private folders on Nuxt (see [3.5.4](#354-spa-with-vite-and-vue-router) for the SPA approach): fighting the framework's conventions costs more than it saves. Nested components are auto-imported with their folder as a prefix, so name the file to start with it (`components/post/PostForm.vue` is `<PostForm>`, `components/post/Form.vue` would be `<PostForm>` too but is harder to find). Component library primitives live in `components/ui/`: it's where the shadcn-vue CLI installs them. Nuxt UI and Vuetify are installed as packages, so there is nothing to copy, but any thin wrapper we write around their components goes there too, so the split between library primitives and our own components is always the same.
@@ -270,7 +277,7 @@ src/
 |- router/
 |  |- index.ts            # createRouter (see 3.5.4)
 |- routes.ts              # typed route helpers (see 3.5.2)
-|- config.ts              # application configuration
+|- config.ts              # application configuration, validated (see 3.9)
 |- pages/                 # page components, mimic the URL hierarchy
 |  |- HomePage.vue
 |  |- posts/
@@ -449,17 +456,23 @@ Nuxt routes are defined by the file system. Vite SPAs use Vue Router. In both ca
 - `[id].vue` for dynamic segments, `[...slug].vue` for catch-all routes, `[[id]].vue` for optional ones
 - Layouts live in `app/layouts/` and are picked per page with `definePageMeta({ layout: "admin" })`
 - Route middleware lives in `app/middleware/` and is attached with `definePageMeta({ middleware: "auth" })`
-- `app/error.vue` renders errors and 404s
+- `app/error.vue` renders errors and 404s (see [3.5.5](#355-errors-redirects-and-loading-states))
 - Navigate with `<NuxtLink>` and `navigateTo()`
 
 ```vue
 <!-- app/pages/posts/[id].vue -->
 <script setup lang="ts">
 const route = useRoute();
-const { data: post } = useQuery({
+const { data: post, refresh } = useQuery({
   key: () => ["posts", route.params.id],
-  query: () => getPost(route.params.id as string),
+  query: () => getPost(route.params.id as string), // null when the post does not exist
 });
+
+// wait for the first load: a missing post is a 404, never an empty page (see 3.5.5)
+await refresh();
+if (post.value === null) {
+  throw createError({ status: 404, statusText: "Post not found", fatal: true });
+}
 </script>
 
 <template>
@@ -556,6 +569,19 @@ Place shared code at the **nearest common ancestor** of its consumers: used by o
 
 This applies only to Vite SPAs. On Nuxt, follow its standard layout (see [2.1](#21-nuxt-project-structure)).
 
+####  3.5.5. Errors, redirects and loading states
+
+Only applies to Nuxt, except the loading states. We checked these rules against the Nuxt 4 docs.
+
+- **Throw a 404 when the page's main entity does not exist.** Call `throw createError({ status: 404, statusText: "Post not found", fatal: true })` in the page's `setup`. On the server the response goes out with that status and renders `app/error.vue`. On the client an error is non-fatal by default, and `fatal: true` is what shows the full-screen error page. Never render an empty page instead. A Pinia Colada query loads without `await`, so `await refresh()` before the check, as in [3.5.1](#351-nuxt-file-based-routing). The API wrapper returns `null` for a 404 from the API and throws everything else
+- **Offer a way out in `app/error.vue`.** It receives the `error` as a prop. Show a message for its status and a button that calls `clearError({ redirect: "/" })`
+- **Contain local failures with `<NuxtErrorBoundary>`.** It renders its `#error` slot when something in its default slot throws, so a broken widget does not replace the whole page. It does not catch a failed query, `useFetch` or `useAsyncData`: those return the failure in `error`, so render it from the query's `status`. Catching errors during server rendering needs `experimental.ssrErrorBoundary`
+- **Report errors.** Send them to the monitoring service from a plugin that listens to the `vue:error` hook
+- **Use `navigateTo()` for temporary redirects.** On the server it sends a 302. Use it after login, after a mutation, or when a user lacks access
+- **Redirect moved URLs permanently.** Put known moves in `routeRules` with an explicit status: `"/old-page": { redirect: { to: "/new-page", statusCode: 301 } }`. A plain string (`redirect: "/new-page"`) sends a 307, which search engines treat as temporary. When the target depends on data, such as an old slug, look it up in route middleware and call `navigateTo(target, { redirectCode: 301 })`
+- **Check redirect targets that come from the request.** A `?next=` param after login must be a same-origin path: anything else is an open redirect. `navigateTo` refuses external URLs unless `external: true` is set, so never set it for a target taken from the request. See [Disallow redirecting the user to arbitrary domains](/guides/security/web_application_security_features.md#disallow-redirecting-the-user-to-arbitrary-domains)
+- **Show loading states.** On the server, queries are awaited, so the first render already has the data. On client-side navigation, and always on a Vite SPA, render a skeleton that keeps the final layout while the query's `status` is `"pending"`. On Nuxt, add `<NuxtLoadingIndicator>` to `app.vue` for a progress bar between pages
+
 ###  3.6. Server-side rendering and data fetching in Nuxt
 
 Only applies to Nuxt. In a Vite SPA everything runs in the browser.
@@ -563,11 +589,136 @@ Only applies to Nuxt. In a Vite SPA everything runs in the browser.
 - Every page and component renders on the server first and then hydrates in the browser. `setup` runs in both places, so it must not touch `window`, `document` or `localStorage` directly. Do that in `onMounted`, behind `import.meta.client`, or wrap the component in `<ClientOnly>`
 - Avoid hydration mismatches: the server and the first client render must produce the same HTML. Values like `Date.now()`, `Math.random()` or the user's timezone belong in `onMounted` or in state fetched on the server
 - Data: Pinia Colada queries (with `@pinia/colada-nuxt`) run on the server and their cache is serialized into the page, so the browser doesn't refetch. `useFetch`/`useAsyncData` do the same for simple cases. Both go through the same API client, which already targets the internal URL on the server (see [REST](#34-rest))
+- Anything an anonymous visitor or a crawler sees (catalogues, articles, landing content) must arrive in the server-rendered HTML. Don't disable those queries on the server (`enabled`, `<ClientOnly>`): it hides the content from crawlers and costs the browser a round trip
 - Don't call `$fetch` directly in `setup`: it runs twice (server and client) and its result is not transferred. Use it inside query functions, mutations and event handlers
-- Server routes (`server/api/`) are for things the browser must not do: hiding secrets, proxying third-party APIs, webhooks. Don't build a full backend in Nitro when the project has a real API
+- Caching follows [3.6.1](#361-caching) and server routes follow [3.6.2](#362-server-routes)
 - Use `shared/` for code that both `app/` and `server/` import, such as zod schemas and types
 
-###  3.7. Testing
+####  3.6.1. Caching
+
+We checked these rules against Nuxt 4, which runs Nitro v2.
+
+- **Nothing is cached unless you ask for it.** Opt in per route with `routeRules` in `nuxt.config.ts`. `prerender: true` builds the page at build time as a static file. `swr: <seconds>` caches the rendered page on the server and serves the stale copy while a fresh one is generated. `isr` does the same and also lets the CDN keep the page, on the platforms that support it
+- **Cache pages first.** The app calls the API directly (see [REST](#34-rest)), so there is usually no server function of ours to cache: a route rule on the page is enough. Inside server routes we do own, cache with `defineCachedFunction` or `defineCachedEventHandler`, and always set `name`, `getKey` and `maxAge` (the default `maxAge` is one second)
+- **Never cache what depends on the user's session.** A cached page is rendered once and served to every visitor, and Nitro drops the incoming request headers when it handles a cached response. A route rule on an account page either leaks one user's page to the next or renders everyone as signed out. Pages and handlers that read the session, a cookie or `event.context` stay uncached
+- **Pick the `swr` time from how often the source changes.** Nitro v2 has no cache tags. To invalidate on demand, cache in a named function and remove its entry from the `cache` storage with `useStorage("cache").removeItem(key)`. The key is `<group>:<name>:<getKey result>.json` and Nitro normalises it, so build it with the helper from the [Nitro cache docs](https://v2.nitro.build/guide/cache). A CMS or the backend triggers this through a webhook (see [3.6.2](#362-server-routes))
+- **Share the cache between instances.** In production the cache lives in memory, one per instance. With several instances, mount the `cache` storage on Redis so every instance serves and invalidates the same entries
+
+```ts
+// nuxt.config.ts
+export default defineNuxtConfig({
+  routeRules: {
+    "/": { prerender: true },
+    "/blog/**": { swr: 60 * 60 }, // public content, regenerated at most once an hour
+    // /account/** reads the session: no cache rule
+    "/old-page": { redirect: { to: "/new-page", statusCode: 301 } },
+  },
+  nitro: {
+    storage: {
+      cache: { driver: "redis" /* plus the connection options */ },
+    },
+  },
+});
+```
+
+####  3.6.2. Server routes
+
+- Server routes (`server/api/`) are for things the browser must not do: hiding secrets, proxying third-party APIs, webhooks (on-demand revalidation, payments), health checks and endpoints that third parties call
+- **Don't build a backend-for-frontend in front of an existing API.** Pages and composables call the API client directly (see [REST](#34-rest)); a server route in between adds a round trip. Write one only when the request must be validated, authenticated or transformed on the way
+- **Treat every server route as a public endpoint.** Validate its input with zod through `readValidatedBody`, `getValidatedQuery` and `getValidatedRouterParams`: typing the result of `readBody` is not validation. Check authentication and authorisation inside the handler, even if the button that calls it is only shown to admins. See [Web application security features](/guides/security/web_application_security_features.md)
+- Keep the zod schemas that the app also needs (form validation) in `shared/`
+
+```ts
+// server/api/revalidate.post.ts (called by the CMS or the backend when content changes)
+import { z } from "zod";
+
+const bodySchema = z.object({ postId: z.string().min(1) });
+
+export default defineEventHandler(async (event) => {
+  // isAuthorized compares the token in constant time, as in the React guide (3.6.1)
+  if (!isAuthorized(getHeader(event, "authorization"))) {
+    throw createError({ status: 401 });
+  }
+  const { postId } = await readValidatedBody(event, bodySchema.parse);
+  await invalidatePost(postId); // removes the cached entries (see 3.6.1)
+  return { revalidated: postId };
+});
+```
+
+###  3.7. Metadata and SEO
+
+Only applies to Nuxt. The general rules live in our [SEO guidelines](/guides/seo-guidelines.md) and [schema.org guidelines](/guides/schema.md); this is how to apply them in Nuxt.
+
+- Every page has a title and a description. Set them with `useSeoMeta` in the page, with getters when they depend on data
+- Set the `titleTemplate` once with `useHead` in `app.vue`, so pages only set their own title. Static defaults for the whole app go in `app.head` in `nuxt.config.ts`
+- Set a canonical link with `useHead` on pages reachable through several URLs (filters, pagination, translations)
+- Generate the sitemap and `robots.txt` with [`@nuxtjs/sitemap`](https://nuxtseo.com/docs/sitemap/getting-started/introduction) and [`@nuxtjs/robots`](https://nuxtseo.com/docs/robots/getting-started/introduction), never as static files in `public/` that drift. Set the site URL through `site.url` or `NUXT_PUBLIC_SITE_URL`. The robots module blocks indexing outside production
+- Render JSON-LD with `useHead` as a script of type `application/ld+json`. Escape `<` so content cannot close the tag:
+
+```ts
+useHead({
+  script: [{
+    type: "application/ld+json",
+    innerHTML: JSON.stringify(jsonLd).replace(/</g, "\\u003c"),
+  }],
+});
+```
+
+```vue
+<!-- app/pages/posts/[id].vue -->
+<script setup lang="ts">
+useSeoMeta({
+  title: () => post.value?.title,
+  description: () => post.value?.summary,
+  ogImage: () => post.value?.coverUrl,
+});
+</script>
+```
+
+###  3.8. Images and fonts
+
+- On Nuxt, use `<NuxtImg>` from [`@nuxt/image`](https://nuxt.com/modules/image) for content images. Give it `width` and `height`, plus `sizes` for a responsive image (`sizes="100vw md:50vw"`). On a Vite SPA, a plain `<img>` with `width` and `height`
+- Only the image that is the Largest Contentful Paint (usually the hero) loads early: `:preload="{ fetchPriority: 'high' }"`. Every other image gets `loading="lazy"`
+- Allow remote images with `image.domains` in `nuxt.config.ts`, listing exact hostnames
+- Load fonts with [`@nuxt/fonts`](https://nuxt.com/modules/fonts): declare the `font-family` in CSS and the module downloads the files at build time and serves them from our own origin. See [Self-host fonts](/guides/development/css-guidelines.md#self-host-fonts) for why
+
+###  3.9. Configuration and environment variables
+
+- On Nuxt, declare every key in `runtimeConfig` in `nuxt.config.ts` and read it with `useRuntimeConfig()`. `process.env` does not appear in app or server code
+- Top-level keys exist only on the server. Keys under `public` are also sent to the browser and are visible to anyone, so never put a secret there
+- Each key is replaced at runtime by the matching environment variable: `NUXT_REVALIDATE_TOKEN` for `revalidateToken`, `NUXT_PUBLIC_API_URL` for `public.apiUrl`. The same build therefore runs in every environment. This differs from Next.js, where public variables are frozen at build and we build one image per environment
+- Leave the defaults in `nuxt.config.ts` empty or non-sensitive. They are written into the build output, and a default such as `process.env.API_URL` only works at build time
+- Validate the runtime config with a zod schema, as the [Nuxt docs](https://nuxt.com/docs/4.x/guide/going-further/runtime-config) describe: the server does not start when a variable is missing or malformed, instead of failing as `undefined` deep inside a request
+- The built server does not read `.env`: set real environment variables in every deployed environment. Commit a `.env.example` that documents every variable. Never commit `.env`
+- On a Vite SPA, `src/config.ts` is the only file that reads `import.meta.env`. It validates the variables with zod and exports typed values. Only `VITE_` variables reach the code, they are inlined at build time and visible to anyone, so none of them is a secret
+
+```ts
+// nuxt.config.ts
+export default defineNuxtConfig({
+  runtimeConfig: {
+    internalApiUrl: "", // NUXT_INTERNAL_API_URL, server only (see 3.4)
+    revalidateToken: "", // NUXT_REVALIDATE_TOKEN, server only
+    public: {
+      apiUrl: "", // NUXT_PUBLIC_API_URL, also sent to the browser
+    },
+  },
+});
+```
+
+```ts
+// src/config.ts (Vite SPA)
+import { z } from "zod";
+
+const schema = z.object({
+  apiUrl: z.url(),
+});
+
+export const config = schema.parse({
+  apiUrl: import.meta.env.VITE_API_URL,
+});
+```
+
+###  3.10. Testing
 
 - Unit and component tests: [Vitest](https://vitest.dev/) with [Vue Testing Library](https://testing-library.com/docs/vue-testing-library/intro/). On Nuxt, add [`@nuxt/test-utils`](https://nuxt.com/docs/getting-started/testing) and use `mountSuspended` for components that rely on auto-imports or Nuxt composables
 - End-to-end tests: [Playwright](https://playwright.dev/)
