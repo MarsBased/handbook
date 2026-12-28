@@ -381,6 +381,42 @@ export const articles = new Elysia({ name: "Articles", prefix: "/api/articles" }
 - Validate the session on the server on every request.
 - A resource outside the user's scope answers `404`, not `403`: don't leak that it exists. `403` means "you can see it, but your role forbids the action".
 - Cookie-authenticated APIs must refuse a `POST` whose body is not JSON (`415`): an HTML form can send one cross-origin without a preflight. Keep CORS closed for every route the browser does not need to call directly.
+- A route that authenticates with a shared secret (an incoming webhook, a call from another service) has no `auth` option, because the sender has no session. The route checks the secret itself, against the value from the validated configuration ([1.9](#19-read-configuration-in-one-place)). The configuration schema requires a minimum length for the secret (`minLength: 32`): with an empty secret, a request that sends `Bearer ` and nothing else would pass.
+- Compare the secret in constant time: hash both values so they have the same length, then use `timingSafeEqual` from `node:crypto`. A `===` comparison stops at the first different character, so its duration tells an attacker how much of a guess is right.
+
+```ts
+// src/platform/auth/shared-secret.ts
+import { createHash, timingSafeEqual } from "node:crypto";
+
+// Hash both values so they have the same length, then compare them in constant time
+export function isSameSecret(received: string | null, expected: string): boolean {
+  const receivedHash = createHash("sha256").update(received ?? "").digest();
+  const expectedHash = createHash("sha256").update(expected).digest();
+
+  return timingSafeEqual(receivedHash, expectedHash);
+}
+```
+
+```ts
+// src/api/webhooks/payments/index.ts (response schemas and `detail` left out to keep the example short)
+export const paymentWebhooks = new Elysia({
+  name: "Webhooks.Payments",
+  prefix: "/api/webhooks/payments",
+})
+  .model({ paymentEvent })
+  // No `auth`: the sender has no session, so the route checks the shared secret itself
+  .post("", { body: "paymentEvent" }, async ({ body, request, status }) => {
+    const expected = `Bearer ${config.PAYMENTS_WEBHOOK_SECRET}`;
+
+    if (!isSameSecret(request.headers.get("authorization"), expected)) {
+      return status(401, unauthenticatedBody());
+    }
+
+    await recordPaymentEvent(body.id, body.type);
+
+    return status(204);
+  });
+```
 
 See also our [security guidelines](/guides/security/README.md).
 
@@ -500,6 +536,28 @@ The rules below hold whatever the library:
 - Only `platform/jobs/` and `queues/` import the job library. Domains enqueue through a function they receive, so the library can change without touching them.
 - Export the handler as a plain function and unit-test it without the queue.
 - Stop the workers on `SIGTERM` and wait for the running jobs before the process exits.
+- When a front end caches content that the API owns, the API tells it when that content changes. Enqueue a job for the change and let the worker call the front end's revalidation webhook, with the URL and the bearer token read from the validated configuration ([1.9](#19-read-configuration-in-one-place)). Never make that call inside the request: a failed call would be lost, and visitors would keep getting the old page. From a job, it is retried. The webhook itself is described in the guides of the [Frontend & mobile](/guides/navigation/frontend-and-mobile.md) section.
+
+```ts
+// src/domains/articles/service.ts (called by the worker of the revalidate-article queue)
+export async function revalidateArticle(articleId: string): Promise<void> {
+  const response = await fetch(config.FRONTEND_REVALIDATE_URL, {
+    method: "POST",
+    headers: {
+      authorization: `Bearer ${config.FRONTEND_REVALIDATE_TOKEN}`,
+      "content-type": "application/json",
+    },
+    // The body is whatever the front end's webhook expects: here, the cache tag to invalidate
+    body: JSON.stringify({ tag: `article-${articleId}` }),
+    signal: AbortSignal.timeout(10_000),
+  });
+
+  // Throw so the job goes back to the retry policy
+  if (!response.ok) {
+    throw new Error(`Revalidating article ${articleId} answered ${response.status}`);
+  }
+}
+```
 
 ####  3.10.1. Choosing a job library
 
