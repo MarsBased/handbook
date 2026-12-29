@@ -12,7 +12,7 @@ mise run setup  # .env, dependencies, database, migrations, seeds
 mise run dev    # every development process, one task each
 ```
 
-The tools come from different authors and do not know about each other. That is a feature: you adopt them one at a time, in the order a growing codebase starts to hurt, and you can drop any of them without touching the rest.
+New projects start with the default toolset from the first day (see [Which tool for what](#which-tool-for-what)). The tools come from different authors and do not know about each other, so an existing project can adopt them one at a time, in the order described in [Adoption order](#adoption-order).
 
 As with our other guides, some clients have their own tooling; you can suggest ours, but there will be projects where it is not possible to use it.
 
@@ -730,10 +730,12 @@ lefthook-local.yml
 
 ## Adoption order
 
-Starting from a normal repository, in the order a growing codebase starts to hurt:
+**New projects** set up mise, Docker Compose, lefthook, dekit and the agent rules when the repository is created, following the [new project checklist](#new-project-checklist). An application with a single process and no local services does not need Docker Compose or dekit. Workspaces and mani are only for projects with several packages or several repositories.
+
+**Existing projects** can adopt the tools one at a time, in this order:
 
 1. **mise** first, always. Highest value, lowest cost, reversible with one `rm`.
-2. **Docker Compose** for the services, the moment the project needs a database.
+2. **Docker Compose** for the services, if the project uses a database or any other local service.
 3. **lefthook**. Half an hour, pays back the first time it catches a broken commit.
 4. **dekit** when you catch yourself with four terminals open. Fifteen minutes.
 5. **Workspaces** when you have a second package that is not a fork of the first.
