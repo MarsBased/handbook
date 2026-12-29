@@ -32,8 +32,8 @@ This is the main things you should be looking out for in the reviewed code:
   - Can more now-unused code be removed?
 - Typos: Are there any typos in methods / classes / variables names, comments, literals and documentation?
 - Good practices: Is the code DRY, with short methods and small classes?
-- Code style: Does the code follow the MarsBased conventions and it's idiomatic according to the programming language?
-- I18n: Are all strings I18n-ized? (when doing a review for back-end code).
+- Code style: Does the code follow our [Coding guidelines](/guides/development/coding-guidelines.md) and the guide of its language or framework, and is it idiomatic according to the programming language?
+- I18n: Are all strings I18n-ized?
 - Background jobs: Are background jobs idempotent? (when doing a review for back-end code).
 - Naming: Do classes, methods and variable names use proper naming?
 - Database migrations: Do database migrations apply correct constraints that follow model validations? (when doing a review for back-end code).
